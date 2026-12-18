@@ -84,6 +84,18 @@ PrefabInstance:
       propertyPath: m_CastShadows
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: d8a67242a630bce4398ff5d69695a028, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: b6188353541b2314193785a47e8f843a, type: 2}
+    - target: {fileID: -7511558181221131132, guid: d8a67242a630bce4398ff5d69695a028, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 3dadcc1587ee961459ded7355d3089c1, type: 2}
+    - target: {fileID: -5754084199372789682, guid: d8a67242a630bce4398ff5d69695a028, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: -3604932189790360729, guid: 88bb68b351114880bddeb9514d440bfb, type: 3}
     - target: {fileID: 919132149155446097, guid: d8a67242a630bce4398ff5d69695a028, type: 3}
       propertyPath: m_Name
       value: Reeds_0

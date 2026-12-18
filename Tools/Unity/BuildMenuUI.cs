@@ -14,7 +14,7 @@ var log = new System.Text.StringBuilder();
 // --- Палитра и шрифты ---
 var bg = new Color(0.035f, 0.075f, 0.045f, 1f);
 var phosphor = new Color(0.6f, 0.88f, 0.42f);
-var dim = new Color(0.38f, 0.58f, 0.33f);
+var dim = new Color(0.555f, 0.689f, 0.497f);
 var bodyFont = AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset");
 var titleFont = AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>("Assets/Content/BlackOpsOne-Regular.asset");
 
@@ -87,11 +87,11 @@ System.Func<Transform, RectTransform> screenBase = canvas => {
     var content = stretch(node("Content", canvas));
     content.gameObject.AddComponent<CanvasGroup>();
     var scan = node("Scanlines", canvas).gameObject.AddComponent<UnityEngine.UI.RawImage>();
-    stretch(scan.rectTransform); scan.texture = scanTex; scan.raycastTarget = false;
+    stretch(scan.rectTransform); scan.texture = scanTex; scan.raycastTarget = false; scan.color = new Color(1f, 1f, 1f, 0.42f);
     float h = ((RectTransform)canvas).sizeDelta.y;
     scan.uvRect = new Rect(0f, 0f, 1f, h / 3f);
     var vig = node("Vignette", canvas).gameObject.AddComponent<UnityEngine.UI.RawImage>();
-    stretch(vig.rectTransform); vig.texture = vignetteTex; vig.raycastTarget = false;
+    stretch(vig.rectTransform); vig.texture = vignetteTex; vig.raycastTarget = false; vig.color = new Color(1f, 1f, 1f, 0.67f);
     return content;
 };
 System.Action<Transform, RectTransform, TMPro.TMP_Text, UnityEngine.UI.Graphic, TMPro.TMP_Text[]> screenFx = (canvas, content, clockText, cursorMark, typed) => {

@@ -6,12 +6,16 @@ var log = new System.Text.StringBuilder();
 var room = UnityEngine.Object.FindObjectOfType<RacingProject.Network.RoomController>();
 var lobby = room.GetComponent<RacingProject.Network.LanLobby>();
 
-var bg = new Color(0.035f, 0.075f, 0.045f, 1f);
-var phosphor = new Color(0.6f, 0.88f, 0.42f);
-var dim = new Color(0.38f, 0.58f, 0.33f);
+var bg = new Color32(0x12, 0x1E, 0x22, 0xFF);
+var phosphor = new Color32(0xC5, 0xE0, 0xBA, 0xFF);
+var dim = new Color32(0xB1, 0xC5, 0xBB, 0xFF);
 var bodyFont = AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset");
 var titleFont = AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>("Assets/Content/BlackOpsOne-Regular.asset");
 var scanTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Content/UI/Terminal/Scanlines.png");
+
+var pausePlate = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Content/UI/Terminal/PauseFieldPlate.png");
+var confirmPlate = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Content/UI/Terminal/PauseConfirmPlate.png");
+var actionKey = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Content/UI/Terminal/PauseActionKey.png");
 
 var oldRoot = GameObject.Find("PauseMenu");
 if (oldRoot != null) UnityEngine.Object.DestroyImmediate(oldRoot);
@@ -42,18 +46,26 @@ System.Func<string, Transform, string, float, Color, TMPro.TextMeshProUGUI> text
 };
 System.Action<Transform, float, float> frame = (parent, w, h) => {
     foreach (var e in new[] { new Vector4(0f, h / 2f, w, 3f), new Vector4(0f, -h / 2f, w, 3f), new Vector4(-w / 2f, 0f, 3f, h), new Vector4(w / 2f, 0f, 3f, h) }) {
-        var l = image("Frame", parent, phosphor); place(l.rectTransform, e.x, e.y, e.z, e.w);
+        var l = image("Frame", parent, dim); l.enabled = (w == 560f ? pausePlate : confirmPlate) == null; place(l.rectTransform, e.x, e.y, e.z, e.w);
     }
 };
 // Кнопка: подсвечивается при наведении, слева знак «>»
 System.Func<string, Transform, string, float, float, float, UnityEngine.UI.Button> button = (name, parent, label, y, w, x) => {
     var r = node(name, parent); place(r, x, y, w, 64f);
-    var bar = r.gameObject.AddComponent<UnityEngine.UI.Image>(); bar.color = phosphor;
+    var bar = r.gameObject.AddComponent<UnityEngine.UI.Image>(); bar.color = Color.white;
+    if (actionKey != null) { bar.sprite = actionKey; bar.type = UnityEngine.UI.Image.Type.Sliced; }
     var b = r.gameObject.AddComponent<UnityEngine.UI.Button>(); b.targetGraphic = bar;
-    var cb = b.colors; cb.normalColor = new Color(1f, 1f, 1f, 0.06f); cb.highlightedColor = new Color(1f, 1f, 1f, 0.25f);
-    cb.pressedColor = new Color(1f, 1f, 1f, 0.45f); cb.selectedColor = new Color(1f, 1f, 1f, 0.06f); cb.fadeDuration = 0.05f; b.colors = cb;
+    bool primary = name == "Resume" || name == "No";
+    bool warning = name == "Quit" || name == "Yes";
+    var cb = b.colors;
+    cb.normalColor = primary ? new Color32(0x2F, 0x4A, 0x3E, 0xFF) : warning ? new Color32(0x3A, 0x30, 0x2A, 0xFF) : new Color32(0x27, 0x37, 0x3C, 0xFF);
+    cb.highlightedColor = primary ? new Color32(0x4B, 0x68, 0x59, 0xFF) : warning ? new Color32(0x5C, 0x47, 0x3B, 0xFF) : new Color32(0x39, 0x4F, 0x56, 0xFF);
+    cb.pressedColor = primary ? new Color32(0x30, 0x4D, 0x40, 0xFF) : warning ? new Color32(0x4A, 0x38, 0x2E, 0xFF) : new Color32(0x2C, 0x3F, 0x45, 0xFF);
+    cb.selectedColor = primary ? new Color32(0x39, 0x59, 0x48, 0xFF) : warning ? new Color32(0x42, 0x34, 0x2A, 0xFF) : new Color32(0x32, 0x48, 0x4F, 0xFF);
+    cb.fadeDuration = 0.05f; b.colors = cb;
+    Color ink = primary ? new Color32(0xED, 0xF7, 0xE9, 0xFF) : warning ? new Color32(0xF5, 0xD0, 0xA8, 0xFF) : new Color32(0xD5, 0xE3, 0xDE, 0xFF);
     var nav = b.navigation; nav.mode = UnityEngine.UI.Navigation.Mode.None; b.navigation = nav;
-    var lb = text("Text (TMP)", r, label, 30f, phosphor); stretch(lb.rectTransform);
+    var lb = text("Text (TMP)", r, label, 30f, ink); stretch(lb.rectTransform);
     return b;
 };
 
@@ -69,11 +81,11 @@ scaler.matchWidthOrHeight = 0.5f;
 screenGo.AddComponent<UnityEngine.UI.GraphicRaycaster>();
 
 // Затемнение игры: ловит клики, чтобы они не уходили в мир
-var shade = image("Shade", screenGo.transform, new Color(0f, 0f, 0f, 0.6f)); stretch(shade.rectTransform); shade.raycastTarget = true;
+var shade = image("Shade", screenGo.transform, new Color32(0x08, 0x11, 0x12, 0xA0)); stretch(shade.rectTransform); shade.raycastTarget = true;
 
 float pw = 560f, ph = 470f;
 var panel = node("Panel", screenGo.transform); place(panel, 0f, 0f, pw, ph);
-var panelBack = panel.gameObject.AddComponent<UnityEngine.UI.Image>(); panelBack.color = new Color(bg.r, bg.g, bg.b, 0.97f);
+var panelBack = panel.gameObject.AddComponent<UnityEngine.UI.Image>(); panelBack.color = pausePlate != null ? Color.white : bg; panelBack.sprite = pausePlate;
 frame(panel, pw, ph);
 var title = text("Title", panel, "Пауза", 64f, phosphor); place(title.rectTransform, 0f, 165f, pw - 40f, 80f);
 title.font = titleFont; title.fontStyle = TMPro.FontStyles.UpperCase;
@@ -83,16 +95,16 @@ var bMenu = button("ToMenu", panel, "В меню", -50f, 440f, 0f);
 var bQuit = button("Quit", panel, "Выйти из игры", -130f, 440f, 0f);
 var hint = text("Hint", panel, "Esc — продолжить", 18f, dim); place(hint.rectTransform, 0f, -200f, pw - 40f, 26f);
 var scan = node("Scanlines", panel).gameObject.AddComponent<UnityEngine.UI.RawImage>();
-stretch(scan.rectTransform); scan.texture = scanTex; scan.raycastTarget = false; scan.uvRect = new Rect(0f, 0f, 1f, ph / 4f);
+stretch(scan.rectTransform); scan.texture = scanTex; scan.color = new Color32(255, 255, 255, 76); scan.raycastTarget = false; scan.uvRect = new Rect(0f, 0f, 1f, ph / 4f);
 
 // Окно подтверждения поверх панели
 var confirmRoot = node("Confirm", screenGo.transform); stretch(confirmRoot);
-var confirmShade = confirmRoot.gameObject.AddComponent<UnityEngine.UI.Image>(); confirmShade.color = new Color(0f, 0f, 0f, 0.55f);
+var confirmShade = confirmRoot.gameObject.AddComponent<UnityEngine.UI.Image>(); confirmShade.color = new Color32(0x04, 0x07, 0x08, 0x86);
 float cw = 700f, ch = 260f;
 var box = node("Box", confirmRoot); place(box, 0f, 0f, cw, ch);
-var boxBack = box.gameObject.AddComponent<UnityEngine.UI.Image>(); boxBack.color = bg;
+var boxBack = box.gameObject.AddComponent<UnityEngine.UI.Image>(); boxBack.color = confirmPlate != null ? Color.white : bg; boxBack.sprite = confirmPlate;
 frame(box, cw, ch);
-var question = text("Question", box, "Выйти?", 28f, phosphor); place(question.rectTransform, 0f, 55f, cw - 60f, 100f);
+var question = text("Question", box, "Выйти?", 28f, new Color32(0xD5, 0xE3, 0xDE, 0xFF)); place(question.rectTransform, 0f, 55f, cw - 60f, 100f);
 question.enableWordWrapping = true;
 var bYes = button("Yes", box, "Да", -70f, 280f, -160f);
 var bNo = button("No", box, "Нет", -70f, 280f, 160f);

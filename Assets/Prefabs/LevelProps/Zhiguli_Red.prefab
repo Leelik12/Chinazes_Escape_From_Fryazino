@@ -74,7 +74,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4054526694895802859}
-  m_Mesh: {fileID: -8731215252810194140, guid: cc47bc22dfa388341aaf789878b5ba91, type: 3}
+  m_Mesh: {fileID: -8731215252810194140, guid: 803ac18231a74a5baff9dc62bb3648b6, type: 3}
 --- !u!23 &3380893396370318821
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -98,12 +98,12 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: af1b8ae9e73641745b4e25c9de6f969d, type: 2}
+  - {fileID: 2100000, guid: 6475c8c9b176b9844b900258c6a5d8f3, type: 2}
   - {fileID: 2100000, guid: 810d0cd627c7277448a0ff1fda273769, type: 2}
-  - {fileID: 2100000, guid: 79ad32f1fe258924e8527c57a220d2f4, type: 2}
+  - {fileID: 2100000, guid: 2aa9c23846953a746b6a302958143f69, type: 2}
   - {fileID: 2100000, guid: abb368c6e96565e48bdd57276b940f32, type: 2}
-  - {fileID: 1805856643988911488, guid: ba6146d93d82f7c47bed0f4db8e506ab, type: 3}
-  - {fileID: 2100000, guid: eefb0d88de67d6f44b49567684944fcb, type: 2}
+  - {fileID: 2100000, guid: 5784372677550374a86be26fb6266e19, type: 2}
+  - {fileID: 2100000, guid: 3f94ebb27a1f08142b074a6882500ed9, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -10222,6 +10222,22 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: ba6146d93d82f7c47bed0f4db8e506ab, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 6475c8c9b176b9844b900258c6a5d8f3, type: 2}
+    - target: {fileID: -7511558181221131132, guid: ba6146d93d82f7c47bed0f4db8e506ab, type: 3}
+      propertyPath: 'm_Materials.Array.data[4]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 5784372677550374a86be26fb6266e19, type: 2}
+    - target: {fileID: -7511558181221131132, guid: ba6146d93d82f7c47bed0f4db8e506ab, type: 3}
+      propertyPath: 'm_Materials.Array.data[5]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 3f94ebb27a1f08142b074a6882500ed9, type: 2}
+    - target: {fileID: -5754084199372789682, guid: ba6146d93d82f7c47bed0f4db8e506ab, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: -5832323488525139287, guid: f9d4446f34a1475da571e95bb9e5c1ca, type: 3}
     - target: {fileID: 919132149155446097, guid: ba6146d93d82f7c47bed0f4db8e506ab, type: 3}
       propertyPath: m_Name
       value: Zhiguli_Red

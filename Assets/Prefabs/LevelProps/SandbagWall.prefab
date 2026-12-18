@@ -40,7 +40,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1270792328658969224}
-  m_Mesh: {fileID: 8518789135546957467, guid: 0086df625bbf0da42bfa5ef34405dd9c, type: 3}
+  m_Mesh: {fileID: 8518789135546957467, guid: cbc79fa8e6754f9ead2b39a955e17e96, type: 3}
 --- !u!23 &8501639516404885564
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -64,7 +64,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: eefb0d88de67d6f44b49567684944fcb, type: 2}
+  - {fileID: 2100000, guid: 2c4cb08e630a4cd448ea1f272d2c1468, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -190,6 +190,14 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 65f8323db8055254a807e7c4a745f28d, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 2c4cb08e630a4cd448ea1f272d2c1468, type: 2}
+    - target: {fileID: -5754084199372789682, guid: 65f8323db8055254a807e7c4a745f28d, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: -2325813640810771339, guid: 97c6c99eab3a41c9908c3816a6a465ac, type: 3}
     - target: {fileID: 919132149155446097, guid: 65f8323db8055254a807e7c4a745f28d, type: 3}
       propertyPath: m_Name
       value: SandbagWall

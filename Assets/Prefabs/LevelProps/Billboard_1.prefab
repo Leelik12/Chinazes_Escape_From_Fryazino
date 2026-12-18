@@ -103,6 +103,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 6c7a0c284feef5541b7b55ae54d87048, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: ccadf9720da7b654499da488c7343f4d, type: 2}
+    - target: {fileID: -7511558181221131132, guid: 6c7a0c284feef5541b7b55ae54d87048, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 9f916d7afa618054ca8d8dddd72ba2bf, type: 2}
+    - target: {fileID: -5754084199372789682, guid: 6c7a0c284feef5541b7b55ae54d87048, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4779721732673488550, guid: dbf19ad26db748e0874c0f611c9c2625, type: 3}
     - target: {fileID: 919132149155446097, guid: 6c7a0c284feef5541b7b55ae54d87048, type: 3}
       propertyPath: m_Name
       value: Billboard_1

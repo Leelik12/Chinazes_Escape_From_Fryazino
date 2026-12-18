@@ -15,7 +15,7 @@ namespace RacingProject.Management
         [SerializeField] private TMP_Text gunner;
         [SerializeField] private Color good = new Color(0.62f, 0.9f, 0.45f);
         [SerializeField] private Color warn = new Color(0.95f, 0.7f, 0.25f);
-        [SerializeField] private Color dim = new Color(0.3f, 0.45f, 0.26f);
+        [SerializeField] private Color dim = new Color(0.505f, 0.651f, 0.474f);
 
         private void Update()
         {

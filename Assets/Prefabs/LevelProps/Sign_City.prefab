@@ -165,6 +165,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: b4c34321aa2e65741a1bab35d985f247, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 4adc5ab29f624694098d5c380adac05e, type: 2}
+    - target: {fileID: -7511558181221131132, guid: b4c34321aa2e65741a1bab35d985f247, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 10b04ea68eec22f48ba38d809d5d812e, type: 2}
+    - target: {fileID: -5754084199372789682, guid: b4c34321aa2e65741a1bab35d985f247, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 1672446810805458574, guid: 60b13667b63f4db5a62df576017f327b, type: 3}
     - target: {fileID: 919132149155446097, guid: b4c34321aa2e65741a1bab35d985f247, type: 3}
       propertyPath: m_Name
       value: Sign_City

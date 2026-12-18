@@ -181,7 +181,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 9208791197791307050}
-  m_Mesh: {fileID: 3149118053932492240, guid: 807d65703fe506542bd741c9f799ca3a, type: 3}
+  m_Mesh: {fileID: 3149118053932492240, guid: 6f329ca4aa23405b9fdb014a1a4d32ec, type: 3}
 --- !u!23 &3303583178588604032
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -205,8 +205,8 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 95e83f96d60cc6d429bed1222946fa2d, type: 2}
-  - {fileID: 2100000, guid: abb368c6e96565e48bdd57276b940f32, type: 2}
+  - {fileID: 2100000, guid: 2453dfecbb1d7fd4b8aa2fee12d6cf23, type: 2}
+  - {fileID: 2100000, guid: b74fa182ed70a0e42a86f7860922050b, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -280,6 +280,18 @@ PrefabInstance:
       propertyPath: m_CastShadows
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 64add6d17cdf06b428f7afb4a41ca035, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 2453dfecbb1d7fd4b8aa2fee12d6cf23, type: 2}
+    - target: {fileID: -7511558181221131132, guid: 64add6d17cdf06b428f7afb4a41ca035, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: b74fa182ed70a0e42a86f7860922050b, type: 2}
+    - target: {fileID: -5754084199372789682, guid: 64add6d17cdf06b428f7afb4a41ca035, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: -2170176288904971387, guid: 69a1588aadb846f6aa22c896f22df515, type: 3}
     - target: {fileID: 919132149155446097, guid: 64add6d17cdf06b428f7afb4a41ca035, type: 3}
       propertyPath: m_Name
       value: Barricade

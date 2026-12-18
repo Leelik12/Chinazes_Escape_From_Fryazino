@@ -22,6 +22,7 @@ heat.SetFloat("_Strength", 0.025f);
 var sil = make("Fx_Silhouette", Shader.Find("RacingProject/Silhouette"));
 sil.SetColor("_Color", new Color(1.5f, 0.28f, 0.15f, 0.32f));
 sil.SetFloat("_RimPower", 2f);
+sil.SetFloat("_FaceFill", 0.18f);
 
 var glowTex = AssetDatabase.LoadAssetAtPath<Texture2D>(fx + "Glow.png");
 var glow = make("Fx_GlowNoFog", Shader.Find("RacingProject/GlowNoFog"));
@@ -57,6 +58,12 @@ beam.SetFloat("_NearFade", 8f);
 var rain = make("Fx_Rain", particles);
 setupParticle(rain, 0, glowTex);
 rain.SetColor("_BaseColor", new Color(0.75f, 0.8f, 0.88f, 0.55f));
+// URP Particles Unlit camera fade: only the nearest streaks. No depth texture or soft particles.
+rain.SetFloat("_CameraFadingEnabled", 1f);
+rain.SetFloat("_CameraNearFadeDistance", 0.8f);
+rain.SetFloat("_CameraFarFadeDistance", 2.4f);
+rain.SetVector("_CameraFadeParams", new Vector4(0.8f, 0.625f, 0f, 0f));
+rain.EnableKeyword("_FADING_ON");
 
 var dust = make("Fx_Dust", particles);
 setupParticle(dust, 0, AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/Fx/Glow.png"));

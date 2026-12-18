@@ -40,7 +40,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6082797825772699681}
-  m_Mesh: {fileID: 7882040021863131741, guid: 3446d6d7a72929444897f846450bfa34, type: 3}
+  m_Mesh: {fileID: 7882040021863131741, guid: ad499d66a2cd40368a85755b548bc34a, type: 3}
 --- !u!23 &2751031975737704235
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -64,9 +64,9 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 18f0d6313584a154c954e8f3aa502d0f, type: 2}
-  - {fileID: 2100000, guid: 9be0fdd005888e1448bd9949a503499d, type: 2}
-  - {fileID: 2100000, guid: 44641d36c8d27374f9867d241544cdc9, type: 2}
+  - {fileID: 2100000, guid: 00eb8926891bb8e4183aabb7d3055c0a, type: 2}
+  - {fileID: 2100000, guid: 6a8f5f96ac6562f47bf2df7bf6e033c1, type: 2}
+  - {fileID: 2100000, guid: c89c8488d9ec30242b131115b8a4fb1e, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -281,6 +281,22 @@ PrefabInstance:
       propertyPath: m_CastShadows
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: c6b45f1c0e938ee40af5855a369820c1, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 00eb8926891bb8e4183aabb7d3055c0a, type: 2}
+    - target: {fileID: -7511558181221131132, guid: c6b45f1c0e938ee40af5855a369820c1, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 6a8f5f96ac6562f47bf2df7bf6e033c1, type: 2}
+    - target: {fileID: -7511558181221131132, guid: c6b45f1c0e938ee40af5855a369820c1, type: 3}
+      propertyPath: 'm_Materials.Array.data[2]'
+      value: 
+      objectReference: {fileID: 2100000, guid: c89c8488d9ec30242b131115b8a4fb1e, type: 2}
+    - target: {fileID: -5754084199372789682, guid: c6b45f1c0e938ee40af5855a369820c1, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: -4389340109391349502, guid: 7c3ef11203b24f0a8a043cfc796aa7b3, type: 3}
     - target: {fileID: 919132149155446097, guid: c6b45f1c0e938ee40af5855a369820c1, type: 3}
       propertyPath: m_Name
       value: Swings

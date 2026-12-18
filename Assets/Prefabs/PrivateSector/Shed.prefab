@@ -103,6 +103,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 2239deb0aaa5e9847a5c0b94f359bcae, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: e16c50db992d46b4697ebdef166329fd, type: 2}
+    - target: {fileID: -7511558181221131132, guid: 2239deb0aaa5e9847a5c0b94f359bcae, type: 3}
+      propertyPath: 'm_Materials.Array.data[3]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 7e742dffefcffc640a3ba1002a65fd29, type: 2}
+    - target: {fileID: -5754084199372789682, guid: 2239deb0aaa5e9847a5c0b94f359bcae, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: -8189706217724324922, guid: f026c778a6274922aa305b11de9ef9f6, type: 3}
     - target: {fileID: 919132149155446097, guid: 2239deb0aaa5e9847a5c0b94f359bcae, type: 3}
       propertyPath: m_Name
       value: Shed

@@ -96,7 +96,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6105794790032333028}
-  m_Mesh: {fileID: 7586645904187053127, guid: e7539706b41dab04fb70961a9606a05f, type: 3}
+  m_Mesh: {fileID: 7586645904187053127, guid: dc242a08f9ab41abb3fa4fda42801a02, type: 3}
 --- !u!23 &6988863331327044398
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -120,10 +120,10 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 18f0d6313584a154c954e8f3aa502d0f, type: 2}
-  - {fileID: 2100000, guid: c6654fbd0a457b44882e9bd8dc524e6e, type: 2}
-  - {fileID: 2100000, guid: 79ad32f1fe258924e8527c57a220d2f4, type: 2}
-  - {fileID: 2100000, guid: af1b8ae9e73641745b4e25c9de6f969d, type: 2}
+  - {fileID: 2100000, guid: 88d7212945c0a754cb6e2290832df696, type: 2}
+  - {fileID: 2100000, guid: a822068520581024d983c8f18ed2287a, type: 2}
+  - {fileID: 2100000, guid: 8a329422d51064b498fa64f28ab0038f, type: 2}
+  - {fileID: 2100000, guid: 2ae6878d19014d24ca3b8131448cc16b, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -197,6 +197,18 @@ PrefabInstance:
       propertyPath: m_CastShadows
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 0ad7990b836839947a7b320b03342f98, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 88d7212945c0a754cb6e2290832df696, type: 2}
+    - target: {fileID: -7511558181221131132, guid: 0ad7990b836839947a7b320b03342f98, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: a822068520581024d983c8f18ed2287a, type: 2}
+    - target: {fileID: -5754084199372789682, guid: 0ad7990b836839947a7b320b03342f98, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 1812733673893258800, guid: 9c5eca6e008541feb272d6fc37ae0568, type: 3}
     - target: {fileID: 919132149155446097, guid: 0ad7990b836839947a7b320b03342f98, type: 3}
       propertyPath: m_Name
       value: NitroCanister

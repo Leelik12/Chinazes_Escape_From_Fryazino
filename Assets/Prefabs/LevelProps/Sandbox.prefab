@@ -84,6 +84,10 @@ PrefabInstance:
       propertyPath: m_CastShadows
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -5754084199372789682, guid: 7d33c79e4f48afd48ae2e396dd505648, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: -3150084760636040160, guid: 56755ecbe7444469bd685a81aec05c05, type: 3}
     - target: {fileID: 919132149155446097, guid: 7d33c79e4f48afd48ae2e396dd505648, type: 3}
       propertyPath: m_Name
       value: Sandbox

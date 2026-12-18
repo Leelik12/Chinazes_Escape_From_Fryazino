@@ -22,18 +22,35 @@ Material:
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
-    m_TexEnvs: []
+    m_TexEnvs:
+    - _Bathymetry:
+        m_Texture: {fileID: 2800000, guid: 7ba4ab3252d89b2451685003651234d5, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BankAlbedo:
+        m_Texture: {fileID: 2800000, guid: 56abb8c9a82308f25623af99e78a057a, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BankNormal:
+        m_Texture: {fileID: 2800000, guid: b9b62860728f9f332613756994243c5d, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BankPBR:
+        m_Texture: {fileID: 2800000, guid: 48738d036bb3bb1052cc467f308cd66a, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _FadeDistance: 250
+    - _FadeDistance: 285
     - _Reflection: 1
-    - _Roughness: 0.06
-    - _SpecPower: 400
-    - _SpecStrength: 4
+    - _Roughness: .14
+    - _SpecPower: 220
+    - _SpecStrength: 1.65
     - _WaveScale: 1
     - _WaveSpeed: 1
-    - _WaveStrength: 0.35
+    - _WaveStrength: .34
     m_Colors:
+    - _LakeUv: {r: 864.00003, g: 110, b: 0.001666666667, a: 0.001}
     - _DeepColor: {r: 0.015, g: 0.035, b: 0.04, a: 1}
     - _ShallowColor: {r: 0.04, g: 0.089999996, b: 0.079999976, a: 1}
   m_BuildTextureStacks: []

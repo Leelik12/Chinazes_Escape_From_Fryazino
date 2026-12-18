@@ -96,7 +96,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7991036524905832887}
-  m_Mesh: {fileID: -7713600375961071382, guid: c2924eaf3038552428dc081663598424, type: 3}
+  m_Mesh: {fileID: 4300000, guid: 456be1e5a9a385444a9be759cc04ae3f, type: 2}
 --- !u!23 &8964975166909060320
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -120,10 +120,10 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: b67cfb418416c294a9f6d31dca049894, type: 2}
-  - {fileID: 2100000, guid: 1da446d94711fe848b851dd7cf4214a3, type: 2}
-  - {fileID: 2100000, guid: 9be0fdd005888e1448bd9949a503499d, type: 2}
-  - {fileID: 2100000, guid: 810d0cd627c7277448a0ff1fda273769, type: 2}
+  - {fileID: 2100000, guid: 06c22111aacf22243a199f5de737c893, type: 2}
+  - {fileID: 2100000, guid: 6669c9ca888e2054ebfd384a597f46c9, type: 2}
+  - {fileID: 2100000, guid: a9bf56de6b03d324bb6434ed3a0757e0, type: 2}
+  - {fileID: 2100000, guid: eb1d082584e546240bff1570bc5aee2c, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -193,6 +193,50 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: c97e0a7b95b195845b290a43fbe6a06d, type: 3}
+      propertyPath: m_Materials.Array.size
+      value: 9
+      objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: c97e0a7b95b195845b290a43fbe6a06d, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 06c22111aacf22243a199f5de737c893, type: 2}
+    - target: {fileID: -7511558181221131132, guid: c97e0a7b95b195845b290a43fbe6a06d, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 6669c9ca888e2054ebfd384a597f46c9, type: 2}
+    - target: {fileID: -7511558181221131132, guid: c97e0a7b95b195845b290a43fbe6a06d, type: 3}
+      propertyPath: 'm_Materials.Array.data[2]'
+      value: 
+      objectReference: {fileID: 2100000, guid: a9bf56de6b03d324bb6434ed3a0757e0, type: 2}
+    - target: {fileID: -7511558181221131132, guid: c97e0a7b95b195845b290a43fbe6a06d, type: 3}
+      propertyPath: 'm_Materials.Array.data[3]'
+      value: 
+      objectReference: {fileID: 2100000, guid: eb1d082584e546240bff1570bc5aee2c, type: 2}
+    - target: {fileID: -7511558181221131132, guid: c97e0a7b95b195845b290a43fbe6a06d, type: 3}
+      propertyPath: 'm_Materials.Array.data[4]'
+      value: 
+      objectReference: {fileID: 2100000, guid: fcb60ab45fef70643bfb5fd51889d595, type: 2}
+    - target: {fileID: -7511558181221131132, guid: c97e0a7b95b195845b290a43fbe6a06d, type: 3}
+      propertyPath: 'm_Materials.Array.data[5]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 7a67c3608d629ce40ad837f3dee331ce, type: 2}
+    - target: {fileID: -7511558181221131132, guid: c97e0a7b95b195845b290a43fbe6a06d, type: 3}
+      propertyPath: 'm_Materials.Array.data[6]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 2b1d730968932044eb713e6a59d32f3f, type: 2}
+    - target: {fileID: -7511558181221131132, guid: c97e0a7b95b195845b290a43fbe6a06d, type: 3}
+      propertyPath: 'm_Materials.Array.data[7]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 0394261c0780d444aaaeae8744ead251, type: 2}
+    - target: {fileID: -7511558181221131132, guid: c97e0a7b95b195845b290a43fbe6a06d, type: 3}
+      propertyPath: 'm_Materials.Array.data[8]'
+      value: 
+      objectReference: {fileID: 2100000, guid: dbacc7a663376444ba311232584cc10d, type: 2}
+    - target: {fileID: -5754084199372789682, guid: c97e0a7b95b195845b290a43fbe6a06d, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: ad27f47688278fb4ea83b203a9cb8831, type: 2}
     - target: {fileID: 919132149155446097, guid: c97e0a7b95b195845b290a43fbe6a06d, type: 3}
       propertyPath: m_Name
       value: TowerCrane

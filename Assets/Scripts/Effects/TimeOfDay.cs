@@ -117,7 +117,8 @@ namespace RacingProject.Effects
                     sun.color = sunColor;
                     sun.intensity = intensity;
                 }
-                RenderSettings.ambientLight = ambient;
+                if (!RacingProject.Management.BunkerAmbience.OwnsAmbient)
+                    RenderSettings.ambientLight = ambient;
             }
             FogZones.Tint = first ? Color.Lerp(sunsetFogTint, Color.white, a) : Color.Lerp(Color.white, nightFogTint, b);
             if (sky != null)

@@ -300,7 +300,7 @@ var moving = root.Find("Bunker_Moving");
         if (part.name.StartsWith("Lens_") || part.name.StartsWith("Needle_") || part.name.StartsWith("Toggle_"))
             part.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
-    // Надписи на лицевой пластине и шкалах: тёмная краска по кремовому, как гравировка
+    // Тусклая светлая маркировка читается на тёмной эмали лицевой пластины.
     var labelFont = AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset");
     var labels = new GameObject("PanelLabels").transform; labels.SetParent(root, false);
     System.Action<string, float, float, float, float, float, float> label = (text, deg, x, y, z, w, h) => {
@@ -309,7 +309,7 @@ var moving = root.Find("Bunker_Moving");
         var n = panelDirB(deg, Vector3.forward); var u = panelDirB(deg, Vector3.up);
         g.transform.localRotation = Quaternion.LookRotation(-B(n.x, n.y, n.z), B(u.x, u.y, u.z));
         var t = g.AddComponent<TMPro.TextMeshPro>();
-        t.font = labelFont; t.text = text; t.color = new Color(0.13f, 0.11f, 0.09f);
+        t.font = labelFont; t.text = text; t.color = new Color(0.76f, 0.806f, 0.704f);
         t.fontStyle = TMPro.FontStyles.Bold | TMPro.FontStyles.UpperCase; t.alignment = TMPro.TextAlignmentOptions.Center;
         t.enableWordWrapping = false; t.enableAutoSizing = true; t.fontSizeMin = 0.01f; t.fontSizeMax = 0.2f;
         t.rectTransform.sizeDelta = new Vector2(w, h);

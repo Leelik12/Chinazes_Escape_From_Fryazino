@@ -1,5 +1,92 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1985262351028632060
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1596385752462637288}
+  - component: {fileID: 4032155801460710413}
+  - component: {fileID: 4293684012421940670}
+  m_Layer: 0
+  m_Name: ARCH_PowerChimney_ServiceBands
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 4294967295
+  m_IsActive: 1
+--- !u!4 &1596385752462637288
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1985262351028632060}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 484962081419824232}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &4032155801460710413
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1985262351028632060}
+  m_Mesh: {fileID: 4300000, guid: e4d3f296f7ce5a84a8cfbe97424fe609, type: 2}
+--- !u!23 &4293684012421940670
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1985262351028632060}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 90c9b78c34a5bbd4296e6d09eed9336b, type: 2}
+  - {fileID: 2100000, guid: 35f087d2354bda942aca91e27f24d6e7, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_AdditionalVertexStreams: {fileID: 0}
 --- !u!1 &2965535874482733885
 GameObject:
   m_ObjectHideFlags: 0
@@ -66,7 +153,7 @@ MeshRenderer:
   m_Materials:
   - {fileID: 2100000, guid: af1b8ae9e73641745b4e25c9de6f969d, type: 2}
   - {fileID: 2100000, guid: c6654fbd0a457b44882e9bd8dc524e6e, type: 2}
-  - {fileID: 2100000, guid: 1da446d94711fe848b851dd7cf4214a3, type: 2}
+  - {fileID: 2100000, guid: a82cf4847c30ca6428c7e477f6b674e1, type: 2}
   - {fileID: 2100000, guid: c96dfab4f5e61ce459e5866fdee4a75d, type: 2}
   - {fileID: 2100000, guid: 9be0fdd005888e1448bd9949a503499d, type: 2}
   m_StaticBatchInfo:
@@ -121,6 +208,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 2600197916374743353}
+  - {fileID: 1596385752462637288}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!205 &1773452691104334807
@@ -131,7 +219,7 @@ LODGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8332785074574832899}
   serializedVersion: 2
-  m_LocalReferencePoint: {x: 0, y: 110, z: 0}
+  m_LocalReferencePoint: {x: 0, y: 110, z: 0.107583046}
   m_Size: 220
   m_FadeMode: 0
   m_AnimateCrossFading: 0
@@ -141,6 +229,7 @@ LODGroup:
     fadeTransitionWidth: 0
     renderers:
     - renderer: {fileID: 3773716212935410262}
+    - renderer: {fileID: 4293684012421940670}
   - screenRelativeHeight: 0.002
     fadeTransitionWidth: 0
     renderers:
@@ -194,6 +283,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: a8cca1a9c6ccc6946968746dcabcef1d, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: a82cf4847c30ca6428c7e477f6b674e1, type: 2}
     - target: {fileID: 919132149155446097, guid: a8cca1a9c6ccc6946968746dcabcef1d, type: 3}
       propertyPath: m_Name
       value: PowerChimney

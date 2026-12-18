@@ -371,6 +371,8 @@ System.Func<string, Vector3, Transform> beacon = (nm, local) => {
     var rr = ring.GetComponent<MeshRenderer>(); rr.sharedMaterial = beaconMat; rr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
     var glow = empty("Glow", b.transform, new Vector3(0f, 3f, 0f)).AddComponent<Light>();
     glow.type = LightType.Point; glow.range = 20f; glow.intensity = 150f; glow.color = new Color(0.5f, 1f, 0.4f); glow.shadows = LightShadows.None;
+    // Keep the marker itself bright while preserving the garage paint under its local spill.
+    if (nm == "DeadEndBeacon") { glow.intensity = 45f; glow.color = new Color(0.74f, 0.94f, 0.79f); }
     return b.transform;
 };
 System.Func<Vector2, Vector3> onRoad = q => roadPoint(nearest(q));

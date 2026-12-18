@@ -26,6 +26,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _DepthOffset: 7
+    - _FaceFill: 0.18
     - _RimPower: 2
     m_Colors:
     - _Color: {r: 1.5, g: 0.28, b: 0.15, a: 0.32}

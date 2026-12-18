@@ -40,7 +40,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2314364132832032955}
-  m_Mesh: {fileID: -6797823123517232012, guid: 3331179287b03fe478e93cde61b705db, type: 3}
+  m_Mesh: {fileID: -6797823123517232012, guid: 7262c242c75343358ab770344a39ed4e, type: 3}
 --- !u!23 &2942297528842517527
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -64,7 +64,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 9be0fdd005888e1448bd9949a503499d, type: 2}
+  - {fileID: 2100000, guid: ccadf9720da7b654499da488c7343f4d, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -190,6 +190,14 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 0ee5b7f5865366d409b09e918da52aac, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: ccadf9720da7b654499da488c7343f4d, type: 2}
+    - target: {fileID: -5754084199372789682, guid: 0ee5b7f5865366d409b09e918da52aac, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: -5343825603108883384, guid: d7df0c7b11964296b008f9748827cfbc, type: 3}
     - target: {fileID: 919132149155446097, guid: 0ee5b7f5865366d409b09e918da52aac, type: 3}
       propertyPath: m_Name
       value: Container_Rust

@@ -40,7 +40,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3082422481946445405}
-  m_Mesh: {fileID: 9051749739336006544, guid: 58f26b5c2f6c41b4c9a7374f6d4fb9c2, type: 3}
+  m_Mesh: {fileID: 9051749739336006544, guid: db56fc13569e441abbca15ae4aa20a39, type: 3}
 --- !u!23 &7698739157613064287
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -64,11 +64,11 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: f22d56a47d96e8c4a99a71b67693e262, type: 2}
-  - {fileID: 2100000, guid: 8abe7d9e0446495438a2a0aa0a0213f4, type: 2}
-  - {fileID: 2100000, guid: 95e83f96d60cc6d429bed1222946fa2d, type: 2}
-  - {fileID: 2100000, guid: c96dfab4f5e61ce459e5866fdee4a75d, type: 2}
-  - {fileID: 2100000, guid: 810d0cd627c7277448a0ff1fda273769, type: 2}
+  - {fileID: 2100000, guid: 6993177becf723e46bb509bd61deec5c, type: 2}
+  - {fileID: 2100000, guid: 01e870b9e6554564b9699fd2dd2271d7, type: 2}
+  - {fileID: 2100000, guid: d9b8a19bd2edc0c41b99114fcc460e04, type: 2}
+  - {fileID: 2100000, guid: fc66606a4f094b341ab677addfe80eb1, type: 2}
+  - {fileID: 2100000, guid: 78d46ddca0226174a8cab719dd0ce1a1, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -194,6 +194,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 1e53ccbdb02d35041b0941eec8a237f7, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 6993177becf723e46bb509bd61deec5c, type: 2}
+    - target: {fileID: -7511558181221131132, guid: 1e53ccbdb02d35041b0941eec8a237f7, type: 3}
+      propertyPath: 'm_Materials.Array.data[3]'
+      value: 
+      objectReference: {fileID: 2100000, guid: fc66606a4f094b341ab677addfe80eb1, type: 2}
+    - target: {fileID: -5754084199372789682, guid: 1e53ccbdb02d35041b0941eec8a237f7, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: -681387673374866356, guid: 7572d58a92054fefab300983b31ca24d, type: 3}
     - target: {fileID: 919132149155446097, guid: 1e53ccbdb02d35041b0941eec8a237f7, type: 3}
       propertyPath: m_Name
       value: Dugout

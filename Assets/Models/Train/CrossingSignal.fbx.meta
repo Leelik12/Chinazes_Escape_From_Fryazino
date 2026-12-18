@@ -13,7 +13,7 @@ ModelImporter:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: LP_Stripes
-    second: {fileID: 2100000, guid: 0415662afe62afa428618f5726820b43, type: 2}
+    second: {fileID: 2100000, guid: e819a68ae5f227b4699968c0d2e84c14, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -23,7 +23,7 @@ ModelImporter:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: TR_DarkMetal
-    second: {fileID: 2100000, guid: 6a028b8f710b41341a6ce8ab7ce7ea6f, type: 2}
+    second: {fileID: 2100000, guid: 5e8e2d38b0132b641822e7995d1e584e, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

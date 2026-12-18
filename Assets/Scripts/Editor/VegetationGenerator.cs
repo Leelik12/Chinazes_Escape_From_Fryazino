@@ -234,7 +234,8 @@ namespace RacingProject.EditorTools
                 var kind = BushKinds[k];
                 string prefabPath = Folder + "/" + kind.name + ".prefab";
                 var existing = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
-                if (existing != null) { LeafMaterial(kind.leaf, k); result.Add(AddLodGroup(existing, prefabPath)); continue; }
+                // Existing prefabs may carry authored per-species atlases and LODs; placement must not reset their materials.
+                if (existing != null) { result.Add(AddLodGroup(existing, prefabPath)); continue; }
 
                 if (container == null)
                 {

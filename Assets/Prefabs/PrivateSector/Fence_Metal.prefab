@@ -144,6 +144,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 794f8119db3592248bc178a1550e5403, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 79f504383d47694489bb32e29102612d, type: 2}
+    - target: {fileID: -7511558181221131132, guid: 794f8119db3592248bc178a1550e5403, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 501bcf4f4f2cfcc43b5825157d912b44, type: 2}
+    - target: {fileID: -5754084199372789682, guid: 794f8119db3592248bc178a1550e5403, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: -6942495507209493924, guid: b537e6c164f8479d8fe4c60635b4a800, type: 3}
     - target: {fileID: 919132149155446097, guid: 794f8119db3592248bc178a1550e5403, type: 3}
       propertyPath: m_Name
       value: Fence_Metal

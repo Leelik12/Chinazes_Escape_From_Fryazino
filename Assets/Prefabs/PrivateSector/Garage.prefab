@@ -80,6 +80,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -5754084199372789682, guid: 3b2a4a42b1daa8248a5cd5a9d7751859, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: -8022421388081687683, guid: 6717edb6015a497e876951543e7f7303, type: 3}
     - target: {fileID: 919132149155446097, guid: 3b2a4a42b1daa8248a5cd5a9d7751859, type: 3}
       propertyPath: m_Name
       value: Garage

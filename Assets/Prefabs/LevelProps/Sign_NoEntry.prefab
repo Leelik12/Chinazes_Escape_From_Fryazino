@@ -169,6 +169,10 @@ PrefabInstance:
       propertyPath: m_CastShadows
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -5754084199372789682, guid: 2e18ac2ec3a673c49afb76102c09bb2e, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: -5633498998494448950, guid: 1814cfefd9d44fdcbcddcbd4c10fbe89, type: 3}
     - target: {fileID: 919132149155446097, guid: 2e18ac2ec3a673c49afb76102c09bb2e, type: 3}
       propertyPath: m_Name
       value: Sign_NoEntry

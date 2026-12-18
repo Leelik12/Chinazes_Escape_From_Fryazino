@@ -169,6 +169,18 @@ PrefabInstance:
       propertyPath: m_CastShadows
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 3477e32c6778c1b43ad0d9e8a38337a8, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: d9b39df2e847d24418da6c3b08cc77a0, type: 2}
+    - target: {fileID: -7511558181221131132, guid: 3477e32c6778c1b43ad0d9e8a38337a8, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: af23b1d2d49731f468f9d1441ad86078, type: 2}
+    - target: {fileID: -5754084199372789682, guid: 3477e32c6778c1b43ad0d9e8a38337a8, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: -310211009509653530, guid: 5c09d04cabb54943a5e84180af56b130, type: 3}
     - target: {fileID: 919132149155446097, guid: 3477e32c6778c1b43ad0d9e8a38337a8, type: 3}
       propertyPath: m_Name
       value: Boat_Green

@@ -21,14 +21,13 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: BeaconGlow
-  m_Shader: {fileID: 4800000, guid: 650dd9526735d5b46b79224bc6e94025, type: 3}
+  m_Shader: {fileID: 4800000, guid: 4ad0e731238490fae0e9e2663e623973, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords:
-  - _SURFACE_TYPE_TRANSPARENT
+  m_ValidKeywords: []
   m_InvalidKeywords: []
   m_LightmapFlags: 4
-  m_EnableInstancingVariants: 0
+  m_EnableInstancingVariants: 1
   m_DoubleSidedGI: 1
   m_CustomRenderQueue: 3000
   stringTagMap:
@@ -66,8 +65,10 @@ Material:
     - _SrcBlendAlpha: 1
     - _Surface: 1
     - _ZWrite: 0
+    - _BeamStrength: 0.39
+    - _RingStrength: 0.86
     m_Colors:
-    - _BaseColor: {r: 0.45, g: 1, b: 0.35, a: 0.35}
-    - _Color: {r: 0.45, g: 1, b: 0.34999996, a: 0.35}
+    - _BaseColor: {r: 0.36, g: 0.93, b: 0.64, a: 0.59}
+    - _Color: {r: 0.36, g: 0.93, b: 0.64, a: 0.59}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

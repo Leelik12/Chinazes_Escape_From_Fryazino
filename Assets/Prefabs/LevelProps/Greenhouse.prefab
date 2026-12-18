@@ -40,7 +40,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4217514769683168278}
-  m_Mesh: {fileID: -3152290670126776032, guid: 9bad1688fee421c4bab323a88b961381, type: 3}
+  m_Mesh: {fileID: -3152290670126776032, guid: 5dae5812be044e9eb081994461510012, type: 3}
 --- !u!23 &7469117441099931510
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -64,8 +64,8 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 95e83f96d60cc6d429bed1222946fa2d, type: 2}
-  - {fileID: 2100000, guid: 810d0cd627c7277448a0ff1fda273769, type: 2}
+  - {fileID: 2100000, guid: d9b8a19bd2edc0c41b99114fcc460e04, type: 2}
+  - {fileID: 2100000, guid: 6a82b7ea8c2443149a92b005b9eb861d, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -280,6 +280,10 @@ PrefabInstance:
       propertyPath: m_CastShadows
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -5754084199372789682, guid: 49fb60fe3c89d9c4eb1170a82cd3c6ae, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 6263630122077821187, guid: 2ff9a15cfd1a479f84e98cb0a0cf5a53, type: 3}
     - target: {fileID: 919132149155446097, guid: 49fb60fe3c89d9c4eb1170a82cd3c6ae, type: 3}
       propertyPath: m_Name
       value: Greenhouse

@@ -6,6 +6,7 @@ Shader "RacingProject/Silhouette"
     {
         [HDR] _Color ("Color", Color) = (1.4, 0.25, 0.15, 0.35)
         _RimPower ("Rim power", Range(0.5, 8)) = 2
+        _FaceFill ("Face fill", Range(0, 1)) = 0.35
         _DepthOffset ("Depth offset, m", Range(0, 20)) = 7
     }
     SubShader
@@ -27,6 +28,7 @@ Shader "RacingProject/Silhouette"
                 half4 _Color;
                 float _RimPower;
                 float _DepthOffset;
+                half _FaceFill;
             CBUFFER_END
 
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
@@ -54,7 +56,8 @@ Shader "RacingProject/Silhouette"
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float rim = 1 - saturate(dot(normalize(i.normalWS), i.viewWS));
-                float a = _Color.a * (0.35 + 0.65 * pow(rim, _RimPower));
+                // Keep peak alpha unchanged at the contour. Only broad faces take less fill.
+                float a = _Color.a * lerp(_FaceFill, 1.0, pow(rim, _RimPower));
                 return half4(_Color.rgb, a);
             }
             ENDHLSL

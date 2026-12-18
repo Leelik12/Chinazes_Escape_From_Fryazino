@@ -40,7 +40,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5218876927672235539}
-  m_Mesh: {fileID: -4933040825001832565, guid: 8e34d5e5092ad0b46b5397e57f187cf7, type: 3}
+  m_Mesh: {fileID: -4933040825001832565, guid: c5aba8ae3dcb4b88b91c2490177a62f8, type: 3}
 --- !u!23 &8327104164475795764
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -64,11 +64,11 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 18f0d6313584a154c954e8f3aa502d0f, type: 2}
-  - {fileID: 2100000, guid: b67cfb418416c294a9f6d31dca049894, type: 2}
-  - {fileID: 2100000, guid: 810d0cd627c7277448a0ff1fda273769, type: 2}
-  - {fileID: 2100000, guid: 79ad32f1fe258924e8527c57a220d2f4, type: 2}
-  - {fileID: 2100000, guid: 9be0fdd005888e1448bd9949a503499d, type: 2}
+  - {fileID: 2100000, guid: 11c6ca358c6883b4db05a0f3967a13a3, type: 2}
+  - {fileID: 2100000, guid: 5bd10f3a4dfc3644dafca8d35338e665, type: 2}
+  - {fileID: 2100000, guid: 846906f1d24f40147a5f0be5a518181e, type: 2}
+  - {fileID: 2100000, guid: 4adc5ab29f624694098d5c380adac05e, type: 2}
+  - {fileID: 2100000, guid: ccadf9720da7b654499da488c7343f4d, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -217,6 +217,30 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: d67ce2de33a5f3143a84dfcbe1cc5282, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 11c6ca358c6883b4db05a0f3967a13a3, type: 2}
+    - target: {fileID: -7511558181221131132, guid: d67ce2de33a5f3143a84dfcbe1cc5282, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 5bd10f3a4dfc3644dafca8d35338e665, type: 2}
+    - target: {fileID: -7511558181221131132, guid: d67ce2de33a5f3143a84dfcbe1cc5282, type: 3}
+      propertyPath: 'm_Materials.Array.data[2]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 846906f1d24f40147a5f0be5a518181e, type: 2}
+    - target: {fileID: -7511558181221131132, guid: d67ce2de33a5f3143a84dfcbe1cc5282, type: 3}
+      propertyPath: 'm_Materials.Array.data[3]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 4adc5ab29f624694098d5c380adac05e, type: 2}
+    - target: {fileID: -7511558181221131132, guid: d67ce2de33a5f3143a84dfcbe1cc5282, type: 3}
+      propertyPath: 'm_Materials.Array.data[4]'
+      value: 
+      objectReference: {fileID: 2100000, guid: ccadf9720da7b654499da488c7343f4d, type: 2}
+    - target: {fileID: -5754084199372789682, guid: d67ce2de33a5f3143a84dfcbe1cc5282, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 7967052521093810293, guid: e8b74b106edc4096bcd7f4ec5f41530f, type: 3}
     - target: {fileID: 919132149155446097, guid: d67ce2de33a5f3143a84dfcbe1cc5282, type: 3}
       propertyPath: m_Name
       value: Kiosk

@@ -40,7 +40,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1159560747720365787}
-  m_Mesh: {fileID: 7825142960799513150, guid: c88d5ab6ace3c0c41a9615a34df8c700, type: 3}
+  m_Mesh: {fileID: 7825142960799513150, guid: e267700a73494566a0c5841df9b60c51, type: 3}
 --- !u!23 &7025774201141609405
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -64,10 +64,10 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 1da446d94711fe848b851dd7cf4214a3, type: 2}
-  - {fileID: 2100000, guid: 95e83f96d60cc6d429bed1222946fa2d, type: 2}
-  - {fileID: 2100000, guid: 9be0fdd005888e1448bd9949a503499d, type: 2}
-  - {fileID: 2100000, guid: b67cfb418416c294a9f6d31dca049894, type: 2}
+  - {fileID: 2100000, guid: f3b7ccce5d2318c4bb005aa61ffa82a5, type: 2}
+  - {fileID: 2100000, guid: cdf629b87bd056048b06c6933b7d1d0d, type: 2}
+  - {fileID: 2100000, guid: ccadf9720da7b654499da488c7343f4d, type: 2}
+  - {fileID: 2100000, guid: 5bd10f3a4dfc3644dafca8d35338e665, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -216,6 +216,26 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: a4ea0d634df604a48bf02170c0d0720e, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: f3b7ccce5d2318c4bb005aa61ffa82a5, type: 2}
+    - target: {fileID: -7511558181221131132, guid: a4ea0d634df604a48bf02170c0d0720e, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: cdf629b87bd056048b06c6933b7d1d0d, type: 2}
+    - target: {fileID: -7511558181221131132, guid: a4ea0d634df604a48bf02170c0d0720e, type: 3}
+      propertyPath: 'm_Materials.Array.data[2]'
+      value: 
+      objectReference: {fileID: 2100000, guid: ccadf9720da7b654499da488c7343f4d, type: 2}
+    - target: {fileID: -7511558181221131132, guid: a4ea0d634df604a48bf02170c0d0720e, type: 3}
+      propertyPath: 'm_Materials.Array.data[3]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 5bd10f3a4dfc3644dafca8d35338e665, type: 2}
+    - target: {fileID: -5754084199372789682, guid: a4ea0d634df604a48bf02170c0d0720e, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 2955205567148411171, guid: 7c3438f888f94367b1160aa98ba020ed, type: 3}
     - target: {fileID: 919132149155446097, guid: a4ea0d634df604a48bf02170c0d0720e, type: 3}
       propertyPath: m_Name
       value: BusStop

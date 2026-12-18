@@ -40,7 +40,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4569923454342981763}
-  m_Mesh: {fileID: 4391939308906606052, guid: 9cd5210335affc0419d3b5e8e00249f9, type: 3}
+  m_Mesh: {fileID: 4391939308906606052, guid: 81609c2314c7462194854e1d0b90d841, type: 3}
 --- !u!23 &6285379643050315037
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -64,9 +64,9 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 52c000b1586fad14a8f0e6131cef77cd, type: 2}
-  - {fileID: 2100000, guid: 04620e6a837855745afba38dd9f2807e, type: 2}
-  - {fileID: 2100000, guid: abb368c6e96565e48bdd57276b940f32, type: 2}
+  - {fileID: 2100000, guid: ac1403135a90d52409c5c949bd2acee0, type: 2}
+  - {fileID: 2100000, guid: 54556cae1a327c244ab221a456b2eb68, type: 2}
+  - {fileID: 2100000, guid: a50dc6fce513e7344964745beffa8f2e, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -281,6 +281,14 @@ PrefabInstance:
       propertyPath: m_CastShadows
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 9462f26699f015845bd6f64e6d95cbc5, type: 3}
+      propertyPath: 'm_Materials.Array.data[2]'
+      value: 
+      objectReference: {fileID: 2100000, guid: a50dc6fce513e7344964745beffa8f2e, type: 2}
+    - target: {fileID: -5754084199372789682, guid: 9462f26699f015845bd6f64e6d95cbc5, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 1406062836558588171, guid: 2f85e8536c7f4da5ac87ceb73fb9167f, type: 3}
     - target: {fileID: 919132149155446097, guid: 9462f26699f015845bd6f64e6d95cbc5, type: 3}
       propertyPath: m_Name
       value: TrashBin

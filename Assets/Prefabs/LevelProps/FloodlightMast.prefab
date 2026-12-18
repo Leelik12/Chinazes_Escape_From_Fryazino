@@ -40,7 +40,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3601734050930262862}
-  m_Mesh: {fileID: -6118644235306930374, guid: 3e30d879e94637e44b50c683d49a43b4, type: 3}
+  m_Mesh: {fileID: -6118644235306930374, guid: 2bdbfa773a584adba35967fcd4211a8a, type: 3}
 --- !u!23 &977237565149071675
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -64,10 +64,10 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 79ad32f1fe258924e8527c57a220d2f4, type: 2}
-  - {fileID: 2100000, guid: 9be0fdd005888e1448bd9949a503499d, type: 2}
-  - {fileID: 2100000, guid: 810d0cd627c7277448a0ff1fda273769, type: 2}
-  - {fileID: 2100000, guid: 1da446d94711fe848b851dd7cf4214a3, type: 2}
+  - {fileID: 2100000, guid: 8a329422d51064b498fa64f28ab0038f, type: 2}
+  - {fileID: 2100000, guid: 73a4194be87553b45911f2a90d9a5ecf, type: 2}
+  - {fileID: 2100000, guid: b6e98c75c6b83484ebd5515001008183, type: 2}
+  - {fileID: 2100000, guid: a82d4582d7ee9214c9d01392c9113b94, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -193,6 +193,26 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 078fef2d80081a641ae05396619d6dcd, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 8a329422d51064b498fa64f28ab0038f, type: 2}
+    - target: {fileID: -7511558181221131132, guid: 078fef2d80081a641ae05396619d6dcd, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 73a4194be87553b45911f2a90d9a5ecf, type: 2}
+    - target: {fileID: -7511558181221131132, guid: 078fef2d80081a641ae05396619d6dcd, type: 3}
+      propertyPath: 'm_Materials.Array.data[2]'
+      value: 
+      objectReference: {fileID: 2100000, guid: b6e98c75c6b83484ebd5515001008183, type: 2}
+    - target: {fileID: -7511558181221131132, guid: 078fef2d80081a641ae05396619d6dcd, type: 3}
+      propertyPath: 'm_Materials.Array.data[3]'
+      value: 
+      objectReference: {fileID: 2100000, guid: a82d4582d7ee9214c9d01392c9113b94, type: 2}
+    - target: {fileID: -5754084199372789682, guid: 078fef2d80081a641ae05396619d6dcd, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 6597123111038956001, guid: 49f94d51564e4c49b56d3123fc6cbc82, type: 3}
     - target: {fileID: 919132149155446097, guid: 078fef2d80081a641ae05396619d6dcd, type: 3}
       propertyPath: m_Name
       value: FloodlightMast

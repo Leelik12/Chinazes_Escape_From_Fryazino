@@ -40,7 +40,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 323248713917477529}
-  m_Mesh: {fileID: 1968908785575984188, guid: 42725f7e68099d64ab18d8cd275bcc49, type: 3}
+  m_Mesh: {fileID: 4300000, guid: b7fe46589d101454cbe7ef087ab413cb, type: 2}
 --- !u!23 &6174277880782555006
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -64,8 +64,8 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 8abe7d9e0446495438a2a0aa0a0213f4, type: 2}
-  - {fileID: 2100000, guid: 95e83f96d60cc6d429bed1222946fa2d, type: 2}
+  - {fileID: 2100000, guid: 0b952100368b35f49be03f3023d0b2d3, type: 2}
+  - {fileID: 2100000, guid: acea9a6f426368a41b59772a1f4dc4de, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -191,6 +191,26 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: ad28381638f1d6546bf1b41fd23492c7, type: 3}
+      propertyPath: m_Materials.Array.size
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: ad28381638f1d6546bf1b41fd23492c7, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 0b952100368b35f49be03f3023d0b2d3, type: 2}
+    - target: {fileID: -7511558181221131132, guid: ad28381638f1d6546bf1b41fd23492c7, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: acea9a6f426368a41b59772a1f4dc4de, type: 2}
+    - target: {fileID: -7511558181221131132, guid: ad28381638f1d6546bf1b41fd23492c7, type: 3}
+      propertyPath: 'm_Materials.Array.data[2]'
+      value: 
+      objectReference: {fileID: 2100000, guid: bbb2056dc941ec245b2448ea3cab0c98, type: 2}
+    - target: {fileID: -5754084199372789682, guid: ad28381638f1d6546bf1b41fd23492c7, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: bb8aaaf6276ba634389f3efa01aa75c7, type: 2}
     - target: {fileID: 919132149155446097, guid: ad28381638f1d6546bf1b41fd23492c7, type: 3}
       propertyPath: m_Name
       value: Pier

@@ -89,18 +89,29 @@ namespace RacingProject
 
         // Материалы трассеров по цвету: яркость задаётся HDR-цветом материала, чтобы трассер ловил bloom
         private static readonly Dictionary<Color, Material> tracerMaterials = new Dictionary<Color, Material>();
+        private static readonly Dictionary<Color, Material> enemyTracerMaterials = new Dictionary<Color, Material>();
         private static readonly Queue<Tracer> tracers = new Queue<Tracer>();
 
         // Светящийся отрезок летит от дула к точке попадания (или на дальность выстрела)
-        public static void SpawnTracer(Vector3 from, Vector3 to, Color color)
+        public static void SpawnTracer(Vector3 from, Vector3 to, Color color) =>
+            SpawnTracer(from, to, color, tracerMaterials, "Fx/Fx_Tracer", false);
+
+        // A separate visual profile for NPC tracers. The player material, pooled line and path are unchanged.
+        public static void SpawnEnemyTracer(Vector3 from, Vector3 to, Color color) =>
+            SpawnTracer(from, to, color, enemyTracerMaterials, "Fx/Fx_EnemyTracerSoft", true);
+
+        private static void SpawnTracer(Vector3 from, Vector3 to, Color color, Dictionary<Color, Material> materialCache,
+            string resourcePath, bool npcProfile)
         {
-            if (!tracerMaterials.TryGetValue(color, out var material) || material == null)
+            if (!materialCache.TryGetValue(color, out var material) || material == null)
             {
-                var source = Resources.Load<Material>("Fx/Fx_Tracer");
+                var source = Resources.Load<Material>(resourcePath);
                 if (source == null) return;
                 material = new Material(source);
-                material.SetColor("_BaseColor", color);
-                tracerMaterials[color] = material;
+                // Tone the NPC-only clone once, using the existing authored color as the cache key.
+                Color tint = npcProfile ? new Color(color.r * 0.9f, color.g * 0.64f, color.b * 1.2f, color.a) : color;
+                material.SetColor("_BaseColor", tint);
+                materialCache[color] = material;
             }
 
             Tracer tracer = null;

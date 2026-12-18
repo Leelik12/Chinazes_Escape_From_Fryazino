@@ -40,7 +40,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 775053302594413770}
-  m_Mesh: {fileID: -1139373052579918988, guid: a2d94396840db1a499d1b67eedf9655a, type: 3}
+  m_Mesh: {fileID: -1139373052579918988, guid: 22e2bde4d2494216848b8a307c8b10c8, type: 3}
 --- !u!23 &8313453896989250017
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -64,8 +64,8 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 79ad32f1fe258924e8527c57a220d2f4, type: 2}
-  - {fileID: 2100000, guid: 9be0fdd005888e1448bd9949a503499d, type: 2}
+  - {fileID: 2100000, guid: 8a329422d51064b498fa64f28ab0038f, type: 2}
+  - {fileID: 2100000, guid: 73a4194be87553b45911f2a90d9a5ecf, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -195,6 +195,18 @@ PrefabInstance:
       propertyPath: m_CastShadows
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 241d9e9a387fe4e41acf7b431fbbb622, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 8a329422d51064b498fa64f28ab0038f, type: 2}
+    - target: {fileID: -7511558181221131132, guid: 241d9e9a387fe4e41acf7b431fbbb622, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 73a4194be87553b45911f2a90d9a5ecf, type: 2}
+    - target: {fileID: -5754084199372789682, guid: 241d9e9a387fe4e41acf7b431fbbb622, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: -7868684721218235489, guid: e1d001fa402f47779123bcd831e328e7, type: 3}
     - target: {fileID: 919132149155446097, guid: 241d9e9a387fe4e41acf7b431fbbb622, type: 3}
       propertyPath: m_Name
       value: TvAntenna

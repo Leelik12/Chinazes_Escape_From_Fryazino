@@ -213,7 +213,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3537506345565447223}
-  m_Mesh: {fileID: -6208846051844054855, guid: b46812bf0c6ce3644ba00a0e5245729b, type: 3}
+  m_Mesh: {fileID: -6208846051844054855, guid: 0618212872b24c48b8783999e9436f76, type: 3}
 --- !u!23 &5968189635370034154
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -237,10 +237,10 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 9be0fdd005888e1448bd9949a503499d, type: 2}
-  - {fileID: 2100000, guid: af1b8ae9e73641745b4e25c9de6f969d, type: 2}
-  - {fileID: 2100000, guid: c6654fbd0a457b44882e9bd8dc524e6e, type: 2}
-  - {fileID: 2100000, guid: 79ad32f1fe258924e8527c57a220d2f4, type: 2}
+  - {fileID: 2100000, guid: 73a4194be87553b45911f2a90d9a5ecf, type: 2}
+  - {fileID: 2100000, guid: 2ae6878d19014d24ca3b8131448cc16b, type: 2}
+  - {fileID: 2100000, guid: a822068520581024d983c8f18ed2287a, type: 2}
+  - {fileID: 2100000, guid: 8a329422d51064b498fa64f28ab0038f, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -10224,6 +10224,14 @@ PrefabInstance:
       propertyPath: m_CastShadows
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 2533a430f6c520a4b91adcbcbc48d9a8, type: 3}
+      propertyPath: 'm_Materials.Array.data[3]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 8a329422d51064b498fa64f28ab0038f, type: 2}
+    - target: {fileID: -5754084199372789682, guid: 2533a430f6c520a4b91adcbcbc48d9a8, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 3251883225483858899, guid: 9f111b7e9c9c485190b406b46972f0f5, type: 3}
     - target: {fileID: 919132149155446097, guid: 2533a430f6c520a4b91adcbcbc48d9a8, type: 3}
       propertyPath: m_Name
       value: GasCylinder

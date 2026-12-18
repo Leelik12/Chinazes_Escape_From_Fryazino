@@ -19,6 +19,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: PS_Rust
     second: {fileID: 2100000, guid: 9be0fdd005888e1448bd9949a503499d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: TR_DarkMetal
+    second: {fileID: 2100000, guid: 6a028b8f710b41341a6ce8ab7ce7ea6f, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

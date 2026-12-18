@@ -84,6 +84,14 @@ PrefabInstance:
       propertyPath: m_CastShadows
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 536d3f44acbbb4843805f0df396e5ec8, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: ae9f79422cc2a5a4c9e6fc4693b865a7, type: 2}
+    - target: {fileID: -5754084199372789682, guid: 536d3f44acbbb4843805f0df396e5ec8, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 5255814086570226930, guid: 4bd1b532084c4b3295de36f34ef858b1, type: 3}
     - target: {fileID: 919132149155446097, guid: 536d3f44acbbb4843805f0df396e5ec8, type: 3}
       propertyPath: m_Name
       value: Hedgehog

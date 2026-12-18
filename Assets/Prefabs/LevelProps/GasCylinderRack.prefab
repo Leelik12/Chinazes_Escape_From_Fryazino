@@ -128,7 +128,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5437613513780834896}
-  m_Mesh: {fileID: -3379462542825826792, guid: 7d14dcd2fecc30f4abb67de9f805dfb7, type: 3}
+  m_Mesh: {fileID: -3379462542825826792, guid: fce25c320bbc4d9c99e7c58275d3e246, type: 3}
 --- !u!23 &2826444065794067540
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -152,12 +152,12 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 5fb8649d3eba07f47a5fd4b4c67d4e9b, type: 2}
-  - {fileID: 2100000, guid: 79ad32f1fe258924e8527c57a220d2f4, type: 2}
-  - {fileID: 2100000, guid: 9be0fdd005888e1448bd9949a503499d, type: 2}
-  - {fileID: 2100000, guid: 3b1b97330b87cb74fac031def5d1b456, type: 2}
-  - {fileID: 2100000, guid: af1b8ae9e73641745b4e25c9de6f969d, type: 2}
-  - {fileID: 2100000, guid: c6654fbd0a457b44882e9bd8dc524e6e, type: 2}
+  - {fileID: 2100000, guid: 59cc9307ce55ab944afcacae8ce8c97b, type: 2}
+  - {fileID: 2100000, guid: 8a329422d51064b498fa64f28ab0038f, type: 2}
+  - {fileID: 2100000, guid: 73a4194be87553b45911f2a90d9a5ecf, type: 2}
+  - {fileID: 2100000, guid: 4739baec9ade8de4e832d153507e8f8c, type: 2}
+  - {fileID: 2100000, guid: 2ae6878d19014d24ca3b8131448cc16b, type: 2}
+  - {fileID: 2100000, guid: a822068520581024d983c8f18ed2287a, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -10137,6 +10137,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -5754084199372789682, guid: 21a78556867f1c6468be419f30568bc5, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4799265074966471606, guid: 6d15b5ea7c9b45dc9ac857d6c03de0d6, type: 3}
     - target: {fileID: 919132149155446097, guid: 21a78556867f1c6468be419f30568bc5, type: 3}
       propertyPath: m_Name
       value: GasCylinderRack

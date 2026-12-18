@@ -34,11 +34,11 @@ namespace RacingProject.Hud
         [SerializeField] private float vrScale = 0.0011f;
 
         // Цвета терминала меню
-        internal static readonly Color Phosphor = new Color32(0x99, 0xE0, 0x6B, 0xFF);
-        internal static readonly Color PhosphorDim = new Color32(0x61, 0x94, 0x54, 0xFF);
-        internal static readonly Color Panel = new Color32(0x09, 0x13, 0x0B, 0xE0);
-        internal static readonly Color PanelHover = new Color32(0x1C, 0x33, 0x16, 0xF0);
-        private static readonly Color TextLight = new Color32(0xEB, 0xFF, 0xE0, 0xF2);
+        internal static readonly Color Phosphor = new Color32(0xB4, 0xD6, 0xA1, 0xFF);
+        internal static readonly Color PhosphorDim = new Color32(0x93, 0xAB, 0x9C, 0xFF);
+        internal static readonly Color Panel = new Color32(0x12, 0x1C, 0x20, 0xF5);
+        internal static readonly Color PanelHover = new Color32(0x24, 0x36, 0x38, 0xF8);
+        private static readonly Color TextLight = new Color32(0xEB, 0xF1, 0xE7, 0xFF);
 
         private const float ReferenceWidth = 1920f;
         private const float ReferenceHeight = 1080f;
@@ -60,6 +60,7 @@ namespace RacingProject.Hud
         private RectTransform rootRect;
         private TextMeshProUGUI bannerTitle;
         private TextMeshProUGUI bannerSubtitle;
+        private RectTransform subtitleBacking;
         private CanvasGroup bannerGroup;
         private TextMeshProUGUI chosenLabel;
         private TextMeshProUGUI hintLabel;
@@ -70,6 +71,12 @@ namespace RacingProject.Hud
 
         // Рация (RadioChatter): строка сообщения сверху слева
         private CanvasGroup radioGroup;
+        private RectTransform radioRect;
+        private RoomController radioRoom;
+        private RectTransform soloTactical;
+        private readonly Vector3[] radioHudCorners = new Vector3[4];
+        private float radioLayoutWidth = -1f;
+        private string radioLayoutText;
         private TextMeshProUGUI radioFrom;
         private TextMeshProUGUI radioText;
         private float radioStart;
@@ -164,6 +171,11 @@ namespace RacingProject.Hud
         {
             bannerTitle.text = title;
             bannerSubtitle.text = subtitle;
+            if (!ViewModeService.IsVR)
+            {
+                float width = bannerSubtitle.GetPreferredValues(subtitle, Mathf.Infinity, Mathf.Infinity).x;
+                subtitleBacking.sizeDelta = new Vector2(Mathf.Clamp(Mathf.Ceil(width) + 52f, 160f, 1600f), 44f);
+            }
             bannerTitle.maxVisibleCharacters = 0;
             bannerSubtitle.maxVisibleCharacters = 0;
             bannerStart = Time.time;
@@ -186,12 +198,22 @@ namespace RacingProject.Hud
             float now = Time.time;
             bool banner = now < bannerUntil;
             bannerGroup.alpha = banner ? Mathf.Clamp01((bannerUntil - now) / 0.6f) : 0f;
+            bool subtitleStarted = false;
             if (banner)
             {
                 int typed = Mathf.FloorToInt((now - bannerStart) * TypeSpeed);
                 bannerTitle.maxVisibleCharacters = typed;
-                bannerSubtitle.maxVisibleCharacters = Mathf.Max(0, typed - bannerTitle.text.Length);
+                int subtitleChars = Mathf.Max(0, typed - bannerTitle.text.Length);
+                bannerSubtitle.maxVisibleCharacters = subtitleChars;
+                subtitleStarted = subtitleChars > 0 && !string.IsNullOrEmpty(bannerSubtitle.text);
             }
+            // Only the monitor needs a backing against headlights and the bright sky. Leave the VR text unaltered.
+            bool showSubtitleBacking = subtitleStarted && !ViewModeService.IsVR;
+            if (subtitleBacking.gameObject.activeSelf != showSubtitleBacking)
+                subtitleBacking.gameObject.SetActive(showSubtitleBacking);
+            Color subtitleColor = ViewModeService.IsVR ? PhosphorDim : TextLight;
+            if (bannerSubtitle.color != subtitleColor)
+                bannerSubtitle.color = subtitleColor;
 
             bool showCards = cards.Count > 0;
             cardRow.gameObject.SetActive(showCards);
@@ -218,6 +240,82 @@ namespace RacingProject.Hud
             root.alpha = visible ? 1f : 0f;
             root.blocksRaycasts = visible && showCards && !choiceSent;
             if (vrMode && visible) PlaceVrPanel(false);
+        }
+
+        private void LateUpdate()
+        {
+            if (Time.time >= radioUntil || ViewModeService.IsVR || canvas.renderMode != RenderMode.ScreenSpaceOverlay)
+                return;
+            LayoutMonitorRadio();
+        }
+
+        private void LayoutMonitorRadio()
+        {
+            // The two canvases have different CanvasScaler settings: measure the
+            // actual scoreboard in screen pixels and convert it to this canvas.
+            const float edge = 50f;
+            const float inner = 20f;
+            const float top = 64f;
+            float canvasScale = Mathf.Max(0.01f, canvas.scaleFactor);
+            float screenWidth = rootRect.rect.width;
+            if (screenWidth < 1f) return;
+            float left = Mathf.Min(edge, screenWidth * 0.06f);
+            float width = Mathf.Min(820f, screenWidth - 2f * left);
+            float y = top;
+            if (LocalPlayerRole.IsSolo)
+            {
+                if (soloTactical == null)
+                {
+                    if (radioRoom == null) radioRoom = FindFirstObjectByType<RoomController>();
+                    if (radioRoom != null && radioRoom.soloRig != null)
+                        soloTactical = radioRoom.soloRig.transform.Find("SoloHud/TacticalDisplay") as RectTransform;
+                }
+                if (soloTactical != null && soloTactical.gameObject.activeInHierarchy)
+                {
+                    soloTactical.GetWorldCorners(radioHudCorners);
+                    Vector2 bottomLeft = RectTransformUtility.WorldToScreenPoint(null, radioHudCorners[0]);
+                    Vector2 rootTopLeft = RectTransformUtility.WorldToScreenPoint(null,
+                        rootRect.TransformPoint(new Vector3(rootRect.rect.xMin, rootRect.rect.yMax)));
+                    float gap = Mathf.Max(24f, 20f / canvasScale);
+                    float available = (bottomLeft.x - rootTopLeft.x) / canvasScale - gap - left;
+                    if (available >= 320f)
+                        width = Mathf.Min(width, available);
+                    else
+                        y = Mathf.Max(top, (rootTopLeft.y - bottomLeft.y) / canvasScale + gap);
+                }
+            }
+
+            var pos = new Vector2(left, -y);
+            var anchor = new Vector2(0f, 1f);
+            if (radioRect.anchorMin != anchor) radioRect.anchorMin = radioRect.anchorMax = radioRect.pivot = anchor;
+            if (radioRect.anchoredPosition != pos) radioRect.anchoredPosition = pos;
+
+            width = Mathf.Floor(width);
+            if (width == radioLayoutWidth && radioLayoutText == radioText.text) return;
+            radioLayoutWidth = width;
+            radioLayoutText = radioText.text;
+            float bodyWidth = Mathf.Max(1f, width - 2f * inner);
+            float bodyHeight = Mathf.Max(44f, Mathf.Ceil(radioText.GetPreferredValues(
+                radioLayoutText, bodyWidth, Mathf.Infinity).y) + 4f);
+            float height = Mathf.Max(112f, 44f + bodyHeight + 16f);
+            radioRect.sizeDelta = new Vector2(width, height);
+            radioFrom.rectTransform.anchoredPosition = new Vector2(0f, height * 0.5f - 18f);
+            radioFrom.rectTransform.sizeDelta = new Vector2(bodyWidth, 24f);
+            radioText.rectTransform.anchoredPosition = new Vector2(0f, height * 0.5f - 44f - bodyHeight * 0.5f);
+            radioText.rectTransform.sizeDelta = new Vector2(bodyWidth, bodyHeight);
+        }
+
+        private void RestoreRadioVrLayout()
+        {
+            radioRect.anchorMin = radioRect.anchorMax = radioRect.pivot = new Vector2(0.5f, 0.5f);
+            radioRect.anchoredPosition = new Vector2(-500f, 420f);
+            radioRect.sizeDelta = new Vector2(820f, 112f);
+            radioFrom.rectTransform.anchoredPosition = new Vector2(0f, 38f);
+            radioFrom.rectTransform.sizeDelta = new Vector2(780f, 24f);
+            radioText.rectTransform.anchoredPosition = new Vector2(0f, -12f);
+            radioText.rectTransform.sizeDelta = new Vector2(780f, 66f);
+            radioLayoutWidth = -1f;
+            radioLayoutText = null;
         }
 
         // Клавиши 1–3 — тем, у кого на них нет передач
@@ -269,6 +367,7 @@ namespace RacingProject.Hud
             vrHead = head;
             if (vrMode)
             {
+                RestoreRadioVrLayout();
                 canvas.renderMode = RenderMode.WorldSpace;
                 canvas.worldCamera = head;
                 // Панель едет вместе с ригом в машине: родитель — смещение камеры XR Origin
@@ -336,6 +435,15 @@ namespace RacingProject.Hud
             bannerGroup = bannerGo.GetComponent<CanvasGroup>();
             bannerGroup.blocksRaycasts = false;
             Stretch((RectTransform)bannerGo.transform);
+            var subtitleGo = new GameObject("Subtitle contrast backing", typeof(RectTransform), typeof(Image));
+            subtitleGo.transform.SetParent(bannerGo.transform, false);
+            subtitleBacking = (RectTransform)subtitleGo.transform;
+            subtitleBacking.anchoredPosition = new Vector2(0f, 235f);
+            subtitleBacking.sizeDelta = new Vector2(640f, 44f);
+            var backingImage = subtitleGo.GetComponent<Image>();
+            backingImage.color = new Color32(0x12, 0x1C, 0x20, 0xDC);
+            backingImage.raycastTarget = false;
+            subtitleGo.SetActive(false);
             bannerTitle = CreateText(bannerGo.transform, "Title", titleFont, 68f, Phosphor, new Vector2(0f, 300f), new Vector2(1600f, 90f), false);
             bannerSubtitle = CreateText(bannerGo.transform, "Subtitle", textFont, 26f, PhosphorDim, new Vector2(0f, 235f), new Vector2(1600f, 40f), true);
             chosenLabel = CreateText(go.transform, "Chosen", textFont, 26f, Phosphor, new Vector2(0f, 150f), new Vector2(1600f, 40f), true);
@@ -344,7 +452,7 @@ namespace RacingProject.Hud
             // Рация: панель сверху слева, подпись «рация · штаб» и текст в две строки
             var radioGo = new GameObject("Radio", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
             radioGo.transform.SetParent(go.transform, false);
-            var radioRect = (RectTransform)radioGo.transform;
+            radioRect = (RectTransform)radioGo.transform;
             radioRect.anchoredPosition = new Vector2(-500f, 420f);
             radioRect.sizeDelta = new Vector2(820f, 112f);
             radioGo.GetComponent<Image>().color = Panel;

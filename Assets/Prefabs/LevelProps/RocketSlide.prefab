@@ -40,7 +40,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3282180320033037206}
-  m_Mesh: {fileID: 5043940735119525063, guid: 1a27183e1e7bcf9408e5e2358876a15e, type: 3}
+  m_Mesh: {fileID: 5043940735119525063, guid: 8cf4dfe737694a63b2e335892e60e651, type: 3}
 --- !u!23 &4804025446955265516
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -64,10 +64,10 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: af1b8ae9e73641745b4e25c9de6f969d, type: 2}
-  - {fileID: 2100000, guid: c6654fbd0a457b44882e9bd8dc524e6e, type: 2}
-  - {fileID: 2100000, guid: 9be0fdd005888e1448bd9949a503499d, type: 2}
-  - {fileID: 2100000, guid: 79ad32f1fe258924e8527c57a220d2f4, type: 2}
+  - {fileID: 2100000, guid: 60e8992495d6296428fc8383ecdbda7d, type: 2}
+  - {fileID: 2100000, guid: ee7d5e052809b18418e6e0a290f86dce, type: 2}
+  - {fileID: 2100000, guid: 6a8f5f96ac6562f47bf2df7bf6e033c1, type: 2}
+  - {fileID: 2100000, guid: f95f770fdb730544aa65da996b7ee40d, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -193,6 +193,26 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 4de9d6ac9ec472645a7f3dee933d8db5, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 60e8992495d6296428fc8383ecdbda7d, type: 2}
+    - target: {fileID: -7511558181221131132, guid: 4de9d6ac9ec472645a7f3dee933d8db5, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: ee7d5e052809b18418e6e0a290f86dce, type: 2}
+    - target: {fileID: -7511558181221131132, guid: 4de9d6ac9ec472645a7f3dee933d8db5, type: 3}
+      propertyPath: 'm_Materials.Array.data[2]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 6a8f5f96ac6562f47bf2df7bf6e033c1, type: 2}
+    - target: {fileID: -7511558181221131132, guid: 4de9d6ac9ec472645a7f3dee933d8db5, type: 3}
+      propertyPath: 'm_Materials.Array.data[3]'
+      value: 
+      objectReference: {fileID: 2100000, guid: f95f770fdb730544aa65da996b7ee40d, type: 2}
+    - target: {fileID: -5754084199372789682, guid: 4de9d6ac9ec472645a7f3dee933d8db5, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: -516814206455838007, guid: 57f8b1dd62aa493b8a232efc13f6ecbd, type: 3}
     - target: {fileID: 919132149155446097, guid: 4de9d6ac9ec472645a7f3dee933d8db5, type: 3}
       propertyPath: m_Name
       value: RocketSlide

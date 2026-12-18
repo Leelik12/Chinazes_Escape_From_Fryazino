@@ -220,7 +220,8 @@ namespace RacingProject.Effects
                 sun.intensity = Mathf.Lerp(sunIntensity, lightningIntensity, flicker);
                 sun.color = Color.Lerp(sunColor, lightningColor, flicker);
             }
-            RenderSettings.ambientLight = Color.Lerp(ambient, ambient * 2.2f, flicker);
+            if (!RacingProject.Management.BunkerAmbience.OwnsAmbient)
+                RenderSettings.ambientLight = Color.Lerp(ambient, ambient * 2.2f, flicker);
         }
 
         // Свет без молний — его меняет время суток (TimeOfDay); вспышки грозы идут поверх него

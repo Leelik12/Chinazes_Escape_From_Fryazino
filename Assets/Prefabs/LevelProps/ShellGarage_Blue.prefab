@@ -40,7 +40,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4564654420270051401}
-  m_Mesh: {fileID: -4491035335789106719, guid: 9a761c2e15a9fd142aaf11e9c48b2953, type: 3}
+  m_Mesh: {fileID: -4491035335789106719, guid: 558d124d08e544238a0cda1bc8840240, type: 3}
 --- !u!23 &212827107199183162
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -64,10 +64,10 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 18f0d6313584a154c954e8f3aa502d0f, type: 2}
-  - {fileID: 2100000, guid: 9be0fdd005888e1448bd9949a503499d, type: 2}
-  - {fileID: 2100000, guid: 79ad32f1fe258924e8527c57a220d2f4, type: 2}
-  - {fileID: 2100000, guid: abb368c6e96565e48bdd57276b940f32, type: 2}
+  - {fileID: 2100000, guid: 00eb8926891bb8e4183aabb7d3055c0a, type: 2}
+  - {fileID: 2100000, guid: 6a8f5f96ac6562f47bf2df7bf6e033c1, type: 2}
+  - {fileID: 2100000, guid: f95f770fdb730544aa65da996b7ee40d, type: 2}
+  - {fileID: 2100000, guid: 279ac5ccd689cc64ea947916058b3176, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -193,6 +193,26 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: f4a15710569811646b38bc2f405f3a96, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 00eb8926891bb8e4183aabb7d3055c0a, type: 2}
+    - target: {fileID: -7511558181221131132, guid: f4a15710569811646b38bc2f405f3a96, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 6a8f5f96ac6562f47bf2df7bf6e033c1, type: 2}
+    - target: {fileID: -7511558181221131132, guid: f4a15710569811646b38bc2f405f3a96, type: 3}
+      propertyPath: 'm_Materials.Array.data[2]'
+      value: 
+      objectReference: {fileID: 2100000, guid: f95f770fdb730544aa65da996b7ee40d, type: 2}
+    - target: {fileID: -7511558181221131132, guid: f4a15710569811646b38bc2f405f3a96, type: 3}
+      propertyPath: 'm_Materials.Array.data[3]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 279ac5ccd689cc64ea947916058b3176, type: 2}
+    - target: {fileID: -5754084199372789682, guid: f4a15710569811646b38bc2f405f3a96, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: -5463216173301229603, guid: 5c7e31bc51d64b2fa410eae79f609f77, type: 3}
     - target: {fileID: 919132149155446097, guid: f4a15710569811646b38bc2f405f3a96, type: 3}
       propertyPath: m_Name
       value: ShellGarage_Blue

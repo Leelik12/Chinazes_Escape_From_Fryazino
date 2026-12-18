@@ -203,7 +203,7 @@ namespace RacingProject.Enemy
             {
                 shotsSinceTracer = 0;
                 Vector3 muzzle = muzzleFlash != null ? muzzleFlash.transform.position : transform.position;
-                ShotEffects.SpawnTracer(muzzle, endPoint, tracerColor);
+                ShotEffects.SpawnEnemyTracer(muzzle, endPoint, tracerColor);
             }
             PlayWhizz(muzzleFlash != null ? muzzleFlash.transform.position : transform.position, endPoint);
 

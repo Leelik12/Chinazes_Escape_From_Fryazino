@@ -80,6 +80,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 09b336f2654b5e34fa687d1c1102e989, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 6c79cea1ed00b5946a0a6d1737c35483, type: 2}
+    - target: {fileID: -7511558181221131132, guid: 09b336f2654b5e34fa687d1c1102e989, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 73a4194be87553b45911f2a90d9a5ecf, type: 2}
+    - target: {fileID: -5754084199372789682, guid: 09b336f2654b5e34fa687d1c1102e989, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: -8292662730311082312, guid: 17fe85ec48554a1582b194c2965d282d, type: 3}
     - target: {fileID: 919132149155446097, guid: 09b336f2654b5e34fa687d1c1102e989, type: 3}
       propertyPath: m_Name
       value: RoadSlab
