@@ -24,6 +24,7 @@ namespace RacingProject.Network
         [Header("Кнопки")]
         [Tooltip("Одиночная игра: видна только в режиме монитора")]
         [SerializeField] private GameObject soloButton;
+        [SerializeField] private GameObject freeDriveButton;
         [Tooltip("Продолжить сохранённый одиночный забег: видна, если сохранение есть")]
         [SerializeField] private GameObject continueButton;
         [SerializeField] private TMP_Text continueButtonLabel;
@@ -133,6 +134,12 @@ namespace RacingProject.Network
         }
 
         // Одиночная игра — хост только для этого компьютера, без сети (OfflineTransport): портов не открывает и никого не пускает
+        public void OnFreeDrivePressed()
+        {
+            if (StartLocalHost())
+                room.StartFreeDrive();
+        }
+
         public void OnSoloPressed()
         {
             if (StartLocalHost())
@@ -368,6 +375,7 @@ namespace RacingProject.Network
             if (launchStatus != null)
             {
                 SetActive(soloButton, false);
+                SetActive(freeDriveButton, false);
                 SetActive(continueButton, false);
                 SetActive(tutorialButton, false);
                 SetActive(hostButton, false);
@@ -381,6 +389,7 @@ namespace RacingProject.Network
             // Переподключение занимает строку «Обучения», чтобы меню не выросло
             bool reconnect = !online && !searching && offerReconnect && lastAddress != null;
             SetActive(soloButton, !online && !searching && !ViewModeService.IsVR);
+            SetActive(freeDriveButton, !online && !searching && !ViewModeService.IsVR);
             bool canContinue = !online && !searching && !ViewModeService.IsVR && RunSave.Exists;
             SetActive(continueButton, canContinue);
             if (canContinue) SetText(continueButtonLabel, $"Продолжить: волна {RunSave.NextWave}");

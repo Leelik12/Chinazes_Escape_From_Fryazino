@@ -51,6 +51,7 @@ namespace RacingProject.Network
 
         // Одиночная игра: хост запущен без напарника, раунд не перезапускается, а возвращает в меню
         public bool Solo { get; private set; }
+        public bool FreeDrive { get; private set; }
         // Обучение: одиночная игра на полигоне из сцены Tutorial (TutorialCourse), без волн врагов
         public bool Tutorial { get; private set; }
 
@@ -107,6 +108,13 @@ namespace RacingProject.Network
         }
 
         // Вызывает LanLobby сразу после запуска хоста одиночной игры; если сцена ещё не заспавнена, старт — в OnNetworkSpawn
+        public void StartFreeDrive()
+        {
+            if (Tutorial || GameStarted) return;
+            FreeDrive = true;
+            StartSolo();
+        }
+
         public void StartSolo()
         {
             Solo = true;
@@ -241,7 +249,7 @@ namespace RacingProject.Network
             }
 
             // В обучении волн нет: шаги ведёт TutorialCourse
-            roundEnemies = Tutorial ? null : FindFirstObjectByType<EnemyManager>();
+            roundEnemies = Tutorial || FreeDrive ? null : FindFirstObjectByType<EnemyManager>();
             if (roundEnemies != null)
                 roundEnemies.StartGame();
         }
