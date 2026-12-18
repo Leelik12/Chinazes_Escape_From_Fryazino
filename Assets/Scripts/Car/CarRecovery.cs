@@ -1,4 +1,4 @@
-﻿using LogitechG29.Sample.Input;
+using LogitechG29.Sample.Input;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.InputSystem;
@@ -82,14 +82,17 @@ namespace RacingProject.Car
             stuckTime = 0f;
             Available = false;
 
-            Vector3 position = transform.position;
+            Vector3 origin = transform.position;
+            Vector3 position = origin;
+            bool submerged = WaterVolume.UnderwaterTime(body) > 0f;
             int agent = CarAgentType();
             NavMeshQueryFilter road = new NavMeshQueryFilter { agentTypeID = agent, areaMask = 1 << NavMesh.GetAreaFromName(RoadArea) };
             NavMeshQueryFilter any = new NavMeshQueryFilter { agentTypeID = agent, areaMask = NavMesh.AllAreas };
             // Из озера — сначала на ближайший берег (дно закрыто для NavMesh), от него уже ищется дорога
-            if (WaterVolume.UnderwaterTime(body) > 0f && NavMesh.SamplePosition(position, out NavMeshHit shore, waterSearchRadius, any))
+            if (submerged && NavMesh.SamplePosition(position, out NavMeshHit shore, waterSearchRadius, any))
                 position = shore.position;
-            if (NavMesh.SamplePosition(position, out NavMeshHit hit, searchRadius, road)
+            bool hasStockRoad = NavMesh.SamplePosition(position, out NavMeshHit hit, searchRadius, road);
+            if (hasStockRoad
                 || NavMesh.SamplePosition(position, out hit, searchRadius, any))
                 position = hit.position;
             position += Vector3.up * dropHeight;
@@ -99,6 +102,16 @@ namespace RacingProject.Car
             if (forward.sqrMagnitude < 0.01f) forward = Vector3.ProjectOnPlane(transform.up, Vector3.up);
             Quaternion rotation = Quaternion.LookRotation(forward.sqrMagnitude > 0.01f ? forward : Vector3.forward);
 
+            if (LocalPlayerRole.IsSolo && FindFirstObjectByType<RoomController>() is { FreeDrive: true } &&
+                FindFirstObjectByType<FreeDriveRoadRecovery>() is { } arrivals &&
+                arrivals.TryGetPose(origin, forward, body, submerged ? waterSearchRadius : searchRadius,
+                    out Vector3 roadPosition, out Quaternion roadHeading) &&
+                (!hasStockRoad || FreeDriveRoadRecovery.DistanceScore(roadPosition, origin) <=
+                    FreeDriveRoadRecovery.DistanceScore(position - Vector3.up*dropHeight, origin) + 25f))
+            {
+                position = roadPosition + Vector3.up*dropHeight;
+                rotation = roadHeading;
+            }
             body.linearVelocity = Vector3.zero;
             body.angularVelocity = Vector3.zero;
             body.position = position;
