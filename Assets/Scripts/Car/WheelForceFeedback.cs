@@ -1,4 +1,5 @@
 ﻿using UnityEngine;
+using RacingProject.Management;
 using RacingProject.Network;
 using G29 = LogitechG29.Runtime.LogitechG29;
 
@@ -62,7 +63,9 @@ namespace RacingProject.Car
             }
         }
 
-        private bool Active => controller != null && LocalPlayerRole.Controls(PlayerRole.Driver) && (health == null || !health.IsDead);
+        private bool Active => controller != null && LocalPlayerRole.Controls(PlayerRole.Driver)
+            && (health == null || !health.IsDead)
+            && !(LocalPlayerRole.IsSolo && PauseMenu.IsOpen);
 
         private void Update()
         {

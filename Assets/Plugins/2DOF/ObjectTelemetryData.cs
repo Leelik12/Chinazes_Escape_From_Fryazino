@@ -2,47 +2,26 @@ using UnityEngine;
 
 namespace _2DOF
 {
-    /// <summary>
-    /// Данные телеметрии объекта.
-    /// </summary>
-    public class ObjectTelemetryData
+    // Неизменяемый снимок углов и ускорений одного физического такта.
+    public readonly struct ObjectTelemetryData
     {
-        /// <summary>
-        /// Угл поворота
-        /// </summary>
-        public Vector3 Angles { get; set; }
+        public Vector3 Angles { get; }
+        public Vector3 Velocity { get; }
 
-        /// <summary>
-        /// Cкорость
-        /// </summary>
-        public Vector3 Velocity { get; set; }
-
-        /// <summary>
-        /// Массив данных.
-        /// </summary>
-        public double[] DataArray => new[]
+        public ObjectTelemetryData(Vector3 angles, Vector3 velocity)
         {
-            (double)
-            Angles.x,
-            Angles.y,
-            Angles.z,
-            Velocity.x,
-            Velocity.y,
-            Velocity.z
-        };
-
-        /// <summary>
-        /// Сброс данных.
-        /// </summary>
-        public void Reset()
-        {
-            Angles = Vector3.zero;
-            Velocity = Vector3.zero;
+            Angles = angles;
+            Velocity = velocity;
         }
 
-        /// <summary>
-        /// Преобразование в строку.
-        /// </summary>
-        public override string ToString() => $"Angles: {Angles}, Velocity: {Velocity}";
+        internal void CopyTo(double[] values)
+        {
+            values[0] = Angles.x;
+            values[1] = Angles.y;
+            values[2] = Angles.z;
+            values[3] = Velocity.x;
+            values[4] = Velocity.y;
+            values[5] = Velocity.z;
+        }
     }
 }

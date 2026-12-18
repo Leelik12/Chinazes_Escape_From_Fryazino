@@ -64,7 +64,15 @@ namespace RacingProject.Management
         private static string Key(Id id) => "Ach" + id;
 
         // Забег: подобран ли ремкомплект, был ли урон в этой волне, время последних крупных взрывов
-        private bool kitTaken;
+        public bool UsedRepairKit { get; private set; }
+        public bool RepairKitHistoryKnown { get; private set; } = true;
+
+        public void RestoreRepairKitHistory(bool known, bool used)
+        {
+            UsedRepairKit = used;
+            RepairKitHistoryKnown = known || used;
+        }
+
         private bool hitThisWave;
         private float lastBoss = -1f;
         private readonly float[] blasts = new float[8];
@@ -113,14 +121,14 @@ namespace RacingProject.Management
         {
             if (wave <= 1)
             {
-                kitTaken = false;
+                RestoreRepairKitHistory(true, false);
                 Array.Clear(blasts, 0, blasts.Length);
             }
             hitThisWave = false;
             if (wave >= 5) Unlock(Id.Wave5);
             if (wave >= 10) Unlock(Id.Wave10);
             if (wave >= 20) Unlock(Id.Wave20);
-            if (wave >= 10 && !kitTaken) Unlock(Id.NoKitNight);
+            if (wave >= 10 && RepairKitHistoryKnown && !UsedRepairKit) Unlock(Id.NoKitNight);
         }
 
         private void OnWaveCleared(int wave, float seconds, int bonus)
@@ -135,7 +143,7 @@ namespace RacingProject.Management
 
         private void OnKitPicked()
         {
-            kitTaken = true;
+            RestoreRepairKitHistory(true, true);
         }
 
         private void OnEnemyKilled(Vector3 point, ulong attacker)

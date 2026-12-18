@@ -99,7 +99,7 @@ namespace RacingProject.Enemy
 
         private void OnDamage(int damage)
         {
-            if (damage <= 0) return;
+            if (!IsServer || damage <= 0) return;
             lastDamageTime = Time.time;
             recentDamage.Enqueue(new KeyValuePair<float, int>(Time.time, damage));
             recentSum += damage;

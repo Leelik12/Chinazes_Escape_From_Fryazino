@@ -44,7 +44,10 @@ namespace RacingProject.Network
         private bool rigsActivated = false;
         private bool restartPending = false;
         private bool soloPending = false;
+        private bool clientUsesMonitor;
+        private bool roundResultApplied;
         private PlayerHealth carHealth;
+        private EnemyManager roundEnemies;
 
         // Одиночная игра: хост запущен без напарника, раунд не перезапускается, а возвращает в меню
         public bool Solo { get; private set; }
@@ -74,6 +77,7 @@ namespace RacingProject.Network
                 carHealth = car.GetComponent<PlayerHealth>();
             if (carHealth != null)
                 carHealth.OnDeath += OnCarDestroyed;
+            ViewModeService.Changed += OnViewModeChanged;
         }
 
         public override void OnNetworkSpawn()
@@ -98,6 +102,7 @@ namespace RacingProject.Network
         {
             if (carHealth != null)
                 carHealth.OnDeath -= OnCarDestroyed;
+            ViewModeService.Changed -= OnViewModeChanged;
             base.OnDestroy();
         }
 
@@ -136,16 +141,28 @@ namespace RacingProject.Network
             if (isLocalReady) return;
             Debug.Log("Кнопка готовности нажата");
             isLocalReady = true;
-            SetReadyRpc();
+            SetReadyRpc(!ViewModeService.IsVR);
+        }
+
+        private void OnViewModeChanged(ViewMode mode)
+        {
+            // Режим можно поменять в меню после готовности; хосту нужен актуальный режим стрелка.
+            if (IsSpawned && !IsServer && isLocalReady)
+                SetReadyRpc(mode == ViewMode.Desktop);
         }
 
         [Rpc(SendTo.Server)]
-        private void SetReadyRpc(RpcParams rpcParams = default)
+        private void SetReadyRpc(bool usesMonitor, RpcParams rpcParams = default)
         {
-            if (rpcParams.Receive.SenderClientId == NetworkManager.ServerClientId)
+            ulong sender = rpcParams.Receive.SenderClientId;
+            if (sender == NetworkManager.ServerClientId)
                 hostReady.Value = true;
             else
+            {
+                if (!NetworkManager.ConnectedClients.ContainsKey(sender)) return;
                 clientReady.Value = true;
+                clientUsesMonitor = usesMonitor;
+            }
 
             TryStartGame();
         }
@@ -224,25 +241,43 @@ namespace RacingProject.Network
             }
 
             // В обучении волн нет: шаги ведёт TutorialCourse
-            EnemyManager enemyManager = Tutorial ? null : FindFirstObjectByType<EnemyManager>();
-            if (enemyManager != null)
-            {
-                enemyManager.StartGame();
-            }
+            roundEnemies = Tutorial ? null : FindFirstObjectByType<EnemyManager>();
+            if (roundEnemies != null)
+                roundEnemies.StartGame();
         }
 
         private void OnCarDestroyed()
         {
             if (!IsServer || restartPending) return;
             restartPending = true;
+            if (rigsActivated && !Tutorial && roundEnemies != null)
+                RoundEndedRpc(roundEnemies.Wave, roundEnemies.Kills, roundEnemies.Score);
             StartCoroutine(RestartAfterDelay());
+        }
+
+        [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
+        private void RoundEndedRpc(int wave, int kills, int score)
+        {
+            if (roundResultApplied) return;
+            roundResultApplied = true;
+
+            // Один и тот же снимок с хоста. Рекорды и талоны остаются локальными для каждого игрока.
+            // Начислять до камеры, повтора и перезагрузки: визуал больше не управляет профилем.
+            GameRecords.SubmitKills(kills);
+            bool newRecord = GameRecords.SubmitScore(score);
+            int coins = Garage.RunReward(score, wave);
+            Garage.AddCoins(coins);
+
+            FindFirstObjectByType<DeathScreen>()?.PresentRoundResult(wave, kills, score, newRecord, coins);
         }
 
         private IEnumerator RestartAfterDelay()
         {
-            // Повтор перед гибелью (DeathReplay) удлиняет паузу перед перезапуском
-            float replay = DeathReplay.Instance != null && !ViewModeService.IsVR ? DeathReplay.Instance.Duration : 0f;
-            yield return new WaitForSeconds(restartDelay + replay);
+            bool monitor = !ViewModeService.IsVR || (!Solo && clientUsesMonitor);
+            float replay = monitor && DeathReplay.Instance != null ? DeathReplay.Instance.Duration : 0f;
+            DeathScreen screen = FindFirstObjectByType<DeathScreen>();
+            float display = screen != null ? screen.MinimumDisplayTime(monitor) : 0f;
+            yield return new WaitForSeconds(Mathf.Max(restartDelay, display) + replay);
             // Одиночная игра закрывает хост, и LanLobby возвращает в меню с выбором режима
             if (Solo)
                 GetComponent<LanLobby>().OnLeavePressed();
@@ -261,7 +296,8 @@ namespace RacingProject.Network
 
         private void OnClientDisconnected(ulong clientId)
         {
-            if (clientId == NetworkManager.ServerClientId) return;
+            if (clientId == NetworkManager.ServerClientId || NetworkManager.ShutdownInProgress) return;
+            if (restartPending) return; // Перезапуск после гибели уже запланирован.
 
             // Напарник вышел посреди игры — возвращаем оставшегося в меню
             if (gameStarted.Value)
@@ -272,6 +308,7 @@ namespace RacingProject.Network
             {
                 // Новый напарник должен застать хост неготовым, иначе игра стартовала бы от одного его нажатия
                 clientReady.Value = false;
+                clientUsesMonitor = false;
                 hostReady.Value = false;
                 isLocalReady = false;
             }

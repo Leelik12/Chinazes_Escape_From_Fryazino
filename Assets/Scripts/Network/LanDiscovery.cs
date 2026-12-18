@@ -13,6 +13,10 @@ namespace RacingProject.Network
     public sealed class LanDiscovery : IDisposable
     {
         public const int DiscoveryPort = 47777;
+        // Менять при несовместимых сетевых изменениях, независимо от версии продукта.
+        // Та же версия у LAN-анонса и в NetworkConfig при подключении по адресу.
+        public const ushort WireProtocolVersion = 1;
+        public static string ConnectionToken => Application.version + "|" + WireProtocolVersion;
         // Чужие программы на том же порту не примем за хост. Подпись прежняя, чтобы игру старой версии
         // (её пакет — только подпись и порт) было видно в списке как несовместимую
         private const string Signature = "RACINGPROJECT_LAN_1";
@@ -24,8 +28,9 @@ namespace RacingProject.Network
             public ushort port;
             public string version;
             public string hostName;
+            public ushort wireProtocolVersion;
 
-            public bool Compatible => version == Application.version;
+            public bool Compatible => version == Application.version && wireProtocolVersion == WireProtocolVersion;
         }
         private const float BroadcastInterval = 1f;
 
@@ -46,7 +51,8 @@ namespace RacingProject.Network
                 broadcastTargets = GetBroadcastTargets();
                 // Разделитель «|» в имени компьютера не встречается, но на всякий случай убираем
                 string hostName = Environment.MachineName.Replace("|", "");
-                announcement = Encoding.UTF8.GetBytes(Signature + "|" + gamePort + "|" + Application.version + "|" + hostName);
+                announcement = Encoding.UTF8.GetBytes(Signature + "|" + gamePort + "|" + Application.version +
+                    "|" + hostName + "|" + WireProtocolVersion);
                 nextBroadcastTime = 0f;
             }
             catch (Exception e)
@@ -111,12 +117,16 @@ namespace RacingProject.Network
                     string[] parts = Encoding.UTF8.GetString(data).Split('|');
                     if (parts.Length >= 2 && parts[0] == Signature && ushort.TryParse(parts[1], out ushort port))
                     {
+                        ushort protocol = 0;
+                        if (parts.Length >= 5)
+                            ushort.TryParse(parts[4], out protocol);
                         found = new Announcement
                         {
                             address = sender.Address.ToString(),
                             port = port,
                             version = parts.Length >= 3 ? parts[2] : "",
                             hostName = parts.Length >= 4 ? parts[3] : sender.Address.ToString(),
+                            wireProtocolVersion = protocol,
                         };
                         return true;
                     }

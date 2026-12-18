@@ -50,18 +50,39 @@ namespace RacingProject.Hud
         private void OnEnable()
         {
             panel.Show();
-            monitor = new SystemLoadMonitor(Mathf.RoundToInt(refreshInterval * 1000f));
-            monitor.Start();
+            HudPanel.DebugVisibilityChanged += SetMonitoring;
+            SetMonitoring(HudPanel.DebugVisible);
         }
 
         private void OnDisable()
         {
+            HudPanel.DebugVisibilityChanged -= SetMonitoring;
+            SetMonitoring(false);
             panel.Hide();
-            monitor.Dispose();
+        }
+
+        private void SetMonitoring(bool enabled)
+        {
+            if (enabled == (monitor != null)) return;
+
+            if (enabled)
+            {
+                monitor = new SystemLoadMonitor(Mathf.Max(1, Mathf.RoundToInt(refreshInterval * 1000f)));
+                monitor.Start();
+            }
+            else
+            {
+                monitor.Dispose();
+                monitor = null;
+            }
+
+            text = string.Empty;
+            ResetFrameWindow();
         }
 
         private void Update()
         {
+            if (monitor == null) return;
             panel.HandleInput();
 
             float frameTime = Time.unscaledDeltaTime;
@@ -78,6 +99,11 @@ namespace RacingProject.Hud
                 gpuGraph.Push(monitor.GpuTotal, monitor.GpuProcess);
             }
             text = BuildText(frames / elapsed, elapsed / frames);
+            ResetFrameWindow();
+        }
+
+        private void ResetFrameWindow()
+        {
             elapsed = 0f;
             frames = 0;
             minFrameTime = float.MaxValue;
@@ -86,7 +112,7 @@ namespace RacingProject.Hud
 
         private void OnGUI()
         {
-            float extraHeight = monitor.Available ? graphHeight * 2f + 6f : 0f;
+            float extraHeight = monitor != null && monitor.Available ? graphHeight * 2f + 6f : 0f;
             panel.Draw(text, extraHeight, drawGraphs);
         }
 

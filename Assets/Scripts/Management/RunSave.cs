@@ -8,9 +8,13 @@ namespace RacingProject.Management
     // «Продолжить» — забег начнётся со следующей после сохранённой волны. Гибель машины и новый забег стирают запись
     public static class RunSave
     {
+        public const int CurrentVersion = 1;
+
         [Serializable]
         public class Data
         {
+            // Записи без версии сделаны до сохранения гранатомёта и истории ремкомплектов.
+            public int version;
             // Последняя зачищенная волна
             public int wave;
             public int score;
@@ -19,6 +23,9 @@ namespace RacingProject.Management
             public int[] cards = new int[0];
             public int health;
             public int rockets;
+            public bool hasRocketLauncher;
+            public bool repairKitHistoryKnown;
+            public bool usedRepairKit;
         }
 
         private const string Key = "RunSave";

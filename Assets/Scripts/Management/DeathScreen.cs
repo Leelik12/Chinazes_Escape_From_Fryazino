@@ -2,18 +2,16 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using RacingProject.Enemy;
 
 namespace RacingProject.Management
 {
     // Экран гибели: при уничтожении машины перед камерой игрока затемняется экран с итогом раунда
     // и рекордом. Табличка крепится к активной камере, поэтому видна и в VR, и на мониторе.
-    // Сцену перезагружает RoomController, вместе с ней исчезает и табличка. На мониторе табличка появляется
-    // через monitorDelay: сначала камера облетает горящую машину (ThirdPersonCamera)
+    // RoomController уже сохранил результат раунда. Здесь только показ: сначала повтор и облёт машины,
+    // потом табличка. При перезагрузке сцены она исчезает вместе с камерой.
     public class DeathScreen : MonoBehaviour
     {
         [SerializeField] private PlayerHealth carHealth;
-        [SerializeField] private EnemyManager enemyManager;
         [Tooltip("Шрифт с кириллицей")]
         [SerializeField] private TMP_FontAsset font;
 
@@ -35,28 +33,22 @@ namespace RacingProject.Management
 
         private bool shown;
 
-        private void OnEnable()
-        {
-            if (carHealth != null)
-                carHealth.OnDeath += Show;
-        }
+        public float MinimumDisplayTime(bool monitor) =>
+            (monitor ? Mathf.Max(0f, monitorDelay) : 0f) + Mathf.Max(0f, fadeDuration) + 1f;
 
-        private void OnDisable()
+        public void PresentRoundResult(int wave, int kills, int score, bool newRecord, int coins)
         {
-            if (carHealth != null)
-                carHealth.OnDeath -= Show;
-        }
-
-        private void Show()
-        {
-            if (shown) return;
+            if (shown || !isActiveAndEnabled) return;
             shown = true;
-            StartCoroutine(ShowAfterDelay());
+            StartCoroutine(ShowAfterDelay(wave, kills, score, newRecord, coins));
         }
 
-        private IEnumerator ShowAfterDelay()
+        private IEnumerator ShowAfterDelay(int wave, int kills, int score, bool newRecord, int coins)
         {
-            // Сначала повтор последних секунд (DeathReplay), потом облёт горящей машины
+            // RPC результата и здоровье приходят с разных сетевых объектов. Дождаться локальной гибели
+            // и дать обработчику повтора кадр на запуск. Сохранение не зависит от этого ожидания.
+            while (carHealth != null && !carHealth.IsDead)
+                yield return null;
             yield return null;
             while (DeathReplay.Instance != null && DeathReplay.Instance.Playing)
                 yield return null;
@@ -65,15 +57,6 @@ namespace RacingProject.Management
 
             Camera cam = Camera.main;
             if (cam == null) yield break;
-
-            int kills = enemyManager != null ? enemyManager.Kills : 0;
-            int wave = enemyManager != null ? enemyManager.Wave : 0;
-            int score = enemyManager != null ? enemyManager.Score : 0;
-            GameRecords.SubmitKills(kills);
-            bool newRecord = GameRecords.SubmitScore(score);
-            // Талоны в гараж бункера — у каждого игрока свои
-            int coins = Garage.RunReward(score, wave);
-            Garage.AddCoins(coins);
 
             CanvasGroup group = BuildOverlay(cam, wave, kills, score, newRecord, coins);
             yield return FadeIn(group);

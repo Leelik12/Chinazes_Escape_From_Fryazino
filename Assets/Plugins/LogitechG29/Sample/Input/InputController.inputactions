@@ -395,7 +395,7 @@
             "actions": [
                 {
                     "name": "Steering_Steering",
-                    "type": "PassThrough",
+                    "type": "Value",
                     "id": "c210cc6b-6dbf-4750-96f7-d6391fd4e5c8",
                     "expectedControlType": "Axis",
                     "processors": "",
@@ -447,9 +447,31 @@
                     "isPartOfComposite": true
                 },
                 {
+                    "name": "negative",
+                    "id": "1ab89f4e-728e-4936-8034-5c8bb93d759b",
+                    "path": "<Keyboard>/leftArrow",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Steering_Steering",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
                     "name": "positive",
                     "id": "33c30954-5109-4d83-9b7e-f438a84ba246",
                     "path": "<Keyboard>/d",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Steering_Steering",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
+                    "name": "positive",
+                    "id": "37f743ef-5d67-4c59-87db-101c66239c23",
+                    "path": "<Keyboard>/rightArrow",
                     "interactions": "",
                     "processors": "",
                     "groups": "",
@@ -476,7 +498,7 @@
             "actions": [
                 {
                     "name": "Throttle",
-                    "type": "PassThrough",
+                    "type": "Value",
                     "id": "d6d9a278-00f3-4985-9413-408b55a3f3f6",
                     "expectedControlType": "Axis",
                     "processors": "",
@@ -494,7 +516,7 @@
                 },
                 {
                     "name": "Brake",
-                    "type": "PassThrough",
+                    "type": "Value",
                     "id": "d85a4b36-5ae2-4b5d-8caa-f1a5dcbca282",
                     "expectedControlType": "Axis",
                     "processors": "",
@@ -518,6 +540,17 @@
                     "name": "",
                     "id": "dcf1664f-5afd-4799-b0db-51e808307560",
                     "path": "<Keyboard>/w",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Throttle",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "0b532490-5b63-4d01-a4b4-de2d2208c910",
+                    "path": "<Keyboard>/upArrow",
                     "interactions": "",
                     "processors": "",
                     "groups": "",
@@ -562,6 +595,17 @@
                     "name": "",
                     "id": "5837e797-b980-4da5-a253-551ff3ec8aa8",
                     "path": "<Keyboard>/s",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Brake",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "a8cd4c40-ab5d-4c28-9a7a-f4dd3bf5ff59",
+                    "path": "<Keyboard>/downArrow",
                     "interactions": "",
                     "processors": "",
                     "groups": "",

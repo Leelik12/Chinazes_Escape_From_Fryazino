@@ -1,68 +1,109 @@
+using System;
 using System.IO.MemoryMappedFiles;
 using System.Threading;
 
 namespace _2DOF
 {
-    /// <summary>
-    /// Этот класс используется для отправки данных
-    /// </summary>
+    // Передаёт телеметрию в общую память для ПО платформы.
     public sealed class SendingData
     {
-        /// <summary>
-        /// Время ожидания между отправками данных.
-        /// В миллисекундах.
-        /// </summary>
         public const int WAIT_TIME = 20;
-
-        /// <summary>
-        /// Данные телеметрии объекта.
-        /// </summary>
-        public readonly ObjectTelemetryData ObjectTelemetryData = new();
-
         private const string MAP_NAME = "2DOFMemoryDataGrabber";
         private const int VALUES_COUNT = 6;
-        private Thread _thread;
-        private volatile bool _running;
 
-        /// <summary>
-        /// Запуск отправки данных.
-        /// </summary>
-        public void SendingStart()
+        private readonly object gate = new object();
+        private ObjectTelemetryData latest;
+        private Thread thread;
+        private bool running;
+        private bool restartRequested;
+
+        public void Publish(ObjectTelemetryData sample)
         {
-            if (_running) return;
-            _running = true;
-            // Фоновый поток не держит процесс, если остановку не вызвали
-            _thread = new Thread(HandlerData) { IsBackground = true };
-            _thread.Start();
+            lock (gate) latest = sample;
         }
 
-        /// <summary>
-        /// Остановка отправки данных.
-        /// Поток завершается сам после текущей записи, вместо Thread.Abort посреди записи в файл.
-        /// </summary>
-        public void SendingStop()
+        public void SendingStart()
         {
-            if (!_running) return;
-            _running = false;
-            _thread?.Join(WAIT_TIME * 5);
-            _thread = null;
+            lock (gate)
+            {
+                if (running) return;
+                if (thread != null)
+                {
+                    // Если предыдущая остановка ещё завершается, сначала даём ей записать нейтраль.
+                    restartRequested = true;
+                    return;
+                }
+                StartWorker();
+            }
+        }
+
+        public bool SendingStop()
+        {
+            Thread worker;
+            lock (gate)
+            {
+                running = false;
+                restartRequested = false;
+                latest = default;
+                worker = thread;
+                Monitor.Pulse(gate);
+            }
+
+            return worker == null || worker.Join(WAIT_TIME * 5);
+        }
+
+        // Вызывается под gate. Предыдущий поток уже закрыл отображение.
+        private void StartWorker()
+        {
+            running = true;
+            thread = new Thread(HandlerData) { IsBackground = true, Name = "2DOF telemetry" };
+            thread.Start();
         }
 
         private void HandlerData()
         {
-            // Размер в байтах. Раньше передавалось число значений (6 байт) при записи 6 double;
-            // работало только потому, что Windows округляет отображение до страницы памяти
-            using var memoryMappedFile = MemoryMappedFile.CreateOrOpen(MAP_NAME, VALUES_COUNT * sizeof(double));
-            using var accessor = memoryMappedFile.CreateViewAccessor();
-
-            while (_running)
+            try
             {
-                accessor.WriteArray(0, ObjectTelemetryData.DataArray, 0, VALUES_COUNT);
-                Thread.Sleep(WAIT_TIME);
-            }
+                using var memoryMappedFile = MemoryMappedFile.CreateOrOpen(MAP_NAME, VALUES_COUNT * sizeof(double));
+                using var accessor = memoryMappedFile.CreateViewAccessor();
+                var values = new double[VALUES_COUNT];
 
-            // Нули возвращают платформу в нейтраль, иначе она осталась бы в последнем наклоне
-            accessor.WriteArray(0, new double[VALUES_COUNT], 0, VALUES_COUNT);
+                lock (gate)
+                {
+                    try
+                    {
+                        while (running)
+                        {
+                            latest.CopyTo(values);
+                            accessor.WriteArray(0, values, 0, VALUES_COUNT);
+                            Monitor.Wait(gate, WAIT_TIME);
+                        }
+                    }
+                    finally
+                    {
+                        // Нейтраль записывается последней, до запуска нового потока.
+                        Array.Clear(values, 0, values.Length);
+                        accessor.WriteArray(0, values, 0, VALUES_COUNT);
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                UnityEngine.Debug.LogWarning("2DOF: связь с общей памятью не подтверждена: " + exception.Message);
+            }
+            finally
+            {
+                lock (gate)
+                {
+                    running = false;
+                    thread = null;
+                    if (restartRequested)
+                    {
+                        restartRequested = false;
+                        StartWorker();
+                    }
+                }
+            }
         }
     }
 }

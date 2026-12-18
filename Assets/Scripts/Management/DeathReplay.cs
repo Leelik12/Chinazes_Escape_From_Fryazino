@@ -1,10 +1,11 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
 using RacingProject.Enemy;
+using RacingProject.Network;
 
 namespace RacingProject.Management
 {
@@ -83,21 +84,37 @@ namespace RacingProject.Management
         private void OnDestroy()
         {
             if (Instance == this) Instance = null;
+            DestroyBakedMeshes();
         }
 
         private void OnEnable()
         {
             if (carHealth != null) carHealth.OnDeath += OnCarDeath;
+            ViewModeService.Changed += OnViewModeChanged;
         }
 
         private void OnDisable()
         {
             if (carHealth != null) carHealth.OnDeath -= OnCarDeath;
+            ViewModeService.Changed -= OnViewModeChanged;
+        }
+
+        private void OnViewModeChanged(ViewMode mode)
+        {
+            if (mode != ViewMode.VR || Playing) return;
+
+            // VR never shows a replay. Drop any desktop history instead of retaining the buffers.
+            tracks.Clear();
+            known.Clear();
+            frame = 0;
+            nextScan = 0f;
+            nextRecord = 0f;
         }
 
         private void Update()
         {
-            if (!recording || carHealth == null || !carHealth.IsSpawned) return;
+            if (ViewModeService.IsVR || !recording || LocalPlayerRole.Current == PlayerRole.None
+                || carHealth == null || !carHealth.IsSpawned) return;
             if (Time.time >= nextScan)
             {
                 nextScan = Time.time + 0.5f;
@@ -111,6 +128,8 @@ namespace RacingProject.Management
         // Новые машины: игроков, врагов и вагоны поезда (их спавнит сервер, у клиента они появляются сами)
         private void Scan()
         {
+            // Destroyed objects are also released from the registration set during long runs.
+            known.RemoveWhere(root => root == null);
             if (!known.Contains(carHealth.transform)) Register(carHealth.transform, true);
             foreach (EnemyHealth enemy in FindObjectsByType<EnemyHealth>(FindObjectsSortMode.None))
                 if (!known.Contains(enemy.transform)) Register(enemy.transform, false);
@@ -187,9 +206,10 @@ namespace RacingProject.Management
         private void OnCarDeath()
         {
             if (!recording) return;
-            Record();
             recording = false;
-            if (ViewModeService.IsVR || frame < recordRate) return;
+            if (ViewModeService.IsVR) return;
+            Record();
+            if (frame < recordRate) return;
             StartCoroutine(Play());
         }
 
@@ -248,14 +268,20 @@ namespace RacingProject.Management
             }
 
             foreach (Ghost ghost in ghosts) Destroy(ghost.root);
-            foreach (Mesh mesh in baked) Destroy(mesh);
-            baked.Clear();
+            DestroyBakedMeshes();
             foreach (Renderer renderer in hidden) if (renderer != null) renderer.enabled = true;
             foreach (Canvas canvas in hiddenCanvases) if (canvas != null) canvas.enabled = true;
             if (replayCamera != null) Destroy(replayCamera.gameObject);
             if (main != null) main.enabled = true;
             Destroy(overlay);
             Playing = false;
+        }
+
+        private void DestroyBakedMeshes()
+        {
+            foreach (Mesh mesh in baked)
+                if (mesh != null) Destroy(mesh);
+            baked.Clear();
         }
 
         private Ghost BuildGhost(Track track)

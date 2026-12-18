@@ -87,6 +87,15 @@ namespace RacingProject.Turret
             return true;
         }
 
+        // Снимок одиночного забега: пустой гранатомёт остаётся установленным.
+        public void RestoreAmmo(bool owned, int count)
+        {
+            if (!IsServer || !IsSpawned) return;
+            hasLauncher.Value = owned;
+            ammo.Value = owned ? Mathf.Clamp(count, 0, maxAmmo) : 0;
+            loaded.Value = true;
+        }
+
         private void Update()
         {
             ApplyVisuals();

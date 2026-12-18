@@ -97,6 +97,7 @@ namespace RacingProject.Hud
                 while (running)
                 {
                     Thread.Sleep(intervalMs);
+                    if (!running) break;
                     if (PdhCollectQueryData(query) != 0) continue;
 
                     double cpu;

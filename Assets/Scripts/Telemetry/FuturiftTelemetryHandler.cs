@@ -157,6 +157,7 @@ namespace RacingProject.Telemetry
         // Панель телеметрии FutuRift; сворачивается клавишей hudToggleKey
         private void OnGUI()
         {
+            if (!HudPanel.DebugVisible) return;
             hudPanel.Draw(
                 $"Pitch: {currentPitch:F2}°\n" +
                 $"Roll:  {currentRoll:F2}°\n" +

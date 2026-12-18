@@ -203,6 +203,7 @@ namespace RacingProject.Enemy
         private int waveEnemyCount;
         private bool cardPicked;
         private float regenCarry;
+        private bool resuming;
 
         void Start()
         {
@@ -235,7 +236,8 @@ namespace RacingProject.Enemy
         // Забег окончен: продолжать нечего
         private void OnCarDied()
         {
-            if (IsServer && LocalPlayerRole.IsSolo) RunSave.Clear();
+            // У обучения тоже роль Solo, но EnemyManager.StartGame там не вызывается.
+            if (IsServer && gameStarted && LocalPlayerRole.IsSolo) RunSave.Clear();
         }
 
         // Сервер: очки за выживание, сброс комбо, прочность босса для UI, роли и страховка врагов, ремонт на ходу
@@ -259,7 +261,7 @@ namespace RacingProject.Enemy
             if (!Mathf.Approximately(bossHealth.Value, bossFraction))
                 bossHealth.Value = bossFraction;
 
-            if (carAlive)
+            if (carAlive && !resuming)
                 RepairCar(RunUpgrades.RegenPerSecond + (breakActive.Value ? breakRepairPerSecond : 0f));
 
             if (Time.time >= nextWatchTime)
@@ -277,11 +279,6 @@ namespace RacingProject.Enemy
             gameStarted = true;
             // Гараж бункера: броня — у обоих игроков (как карточка «Бронелисты»), гранатомёт выдаёт сервер
             if (carHealth != null) carHealth.IncreaseMaxHealth(GarageLoadout.ArmorBonus);
-            if (IsServer && GarageLoadout.StartRockets > 0)
-            {
-                Turret.RocketLauncher launcher = FindFirstObjectByType<Turret.RocketLauncher>();
-                if (launcher != null) launcher.AddAmmo(GarageLoadout.StartRockets);
-            }
 
             // Только сервер отвечает за спавн врагов и счёт
             if (IsServer)
@@ -299,6 +296,13 @@ namespace RacingProject.Enemy
                 else
                 {
                     if (LocalPlayerRole.IsSolo) RunSave.Clear();
+                    // Стартовый боезапас гаража получает только новый забег.
+                    int startRockets = GarageLoadout.StartRockets;
+                    if (startRockets > 0)
+                    {
+                        Turret.RocketLauncher launcher = FindFirstObjectByType<Turret.RocketLauncher>();
+                        if (launcher != null) launcher.AddAmmo(startRockets);
+                    }
                     SpawnInitialEnemies();
                 }
             }
@@ -310,8 +314,9 @@ namespace RacingProject.Enemy
             killedEnemies.Value = saved.kills;
             score.Value = saved.score;
             wave.Value = Mathf.Max(1, saved.wave);
-            for (int card = 0; card < saved.cards.Length && card < RunUpgrades.CardCount; card++)
-                for (int level = 0; level < saved.cards[card]; level++)
+            int count = Mathf.Min(saved.cards?.Length ?? 0, RunUpgrades.CardCount);
+            for (int card = 0; card < count; card++)
+                for (int level = 0; level < Mathf.Clamp(saved.cards[card], 0, RunUpgrades.MaxLevel); level++)
                 {
                     RunUpgrades.Apply((RunUpgrades.Card)card);
                     if ((RunUpgrades.Card)card == RunUpgrades.Card.Armor && carHealth != null)
@@ -319,12 +324,20 @@ namespace RacingProject.Enemy
                 }
             if (carHealth != null && saved.health > 0) carHealth.RestoreHealth(saved.health);
             Turret.RocketLauncher launcher = FindFirstObjectByType<Turret.RocketLauncher>();
-            if (launcher != null && saved.rockets > launcher.Ammo) launcher.AddAmmo(saved.rockets - launcher.Ammo);
+            // В старом сохранении положительный боезапас подтверждает, что РПГ был; ноль неоднозначен.
+            bool hasSavedState = saved.version >= 1;
+            if (launcher != null)
+                launcher.RestoreAmmo(hasSavedState ? saved.hasRocketLauncher : saved.rockets > 0, saved.rockets);
+            if (TryGetComponent(out Achievements achievements))
+                achievements.RestoreRepairKitHistory(hasSavedState && saved.repairKitHistoryKnown, hasSavedState && saved.usedRepairKit);
 
+            // Снимок уже включает ремонт предыдущей передышки, при загрузке не начисляем его снова.
+            resuming = true;
             breakActive.Value = true;
             yield return new WaitForSeconds(resumeDelay);
+            resuming = false;
             breakActive.Value = false;
-            SpawnRandomWave();
+            if (carHealth == null || !carHealth.IsDead) SpawnRandomWave();
         }
 
         // Сервер, одиночная игра: снимок забега после зачищенной волны и выбранной карточки
@@ -334,14 +347,19 @@ namespace RacingProject.Enemy
             var cards = new int[RunUpgrades.CardCount];
             for (int i = 0; i < cards.Length; i++) cards[i] = RunUpgrades.Level((RunUpgrades.Card)i);
             Turret.RocketLauncher launcher = FindFirstObjectByType<Turret.RocketLauncher>();
+            TryGetComponent(out Achievements achievements);
             RunSave.Save(new RunSave.Data
             {
+                version = RunSave.CurrentVersion,
                 wave = wave.Value,
                 score = score.Value,
                 kills = killedEnemies.Value,
                 cards = cards,
                 health = carHealth.CurrentHealth,
                 rockets = launcher != null ? launcher.Ammo : 0,
+                hasRocketLauncher = launcher != null && launcher.HasLauncher,
+                repairKitHistoryKnown = achievements != null && achievements.RepairKitHistoryKnown,
+                usedRepairKit = achievements != null && achievements.UsedRepairKit,
             });
         }
 

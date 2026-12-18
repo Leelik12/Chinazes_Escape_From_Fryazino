@@ -22,6 +22,7 @@ namespace RacingProject.Hud
     {
         private const string DebugVisibleKey = "DebugHud";
         private static bool? debugVisible;
+        public static event System.Action<bool> DebugVisibilityChanged;
 
         // Строка «Отладочная информация» на вкладке «Экран» настроек; хранится в PlayerPrefs, по умолчанию выключена
         public static bool DebugVisible
@@ -33,9 +34,11 @@ namespace RacingProject.Hud
             }
             set
             {
+                if (DebugVisible == value) return;
                 debugVisible = value;
                 PlayerPrefs.SetInt(DebugVisibleKey, value ? 1 : 0);
                 PlayerPrefs.Save();
+                DebugVisibilityChanged?.Invoke(value);
             }
         }
 

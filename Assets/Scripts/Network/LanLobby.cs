@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Text;
 using TMPro;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
@@ -285,18 +286,21 @@ namespace RacingProject.Network
                 return;
             }
 
-            if (decideTime > 0f && Time.unscaledTime >= decideTime)
+            float now = Time.unscaledTime;
+            bool timedOut = now >= searchEndTime;
+            if (compatible.Count > 0 && (now >= decideTime || timedOut))
             {
                 if (compatible.Count == 1 || ViewModeService.IsVR)
                     Connect(compatible[0].address, compatible[0].port);
                 else
                     choosing = true;
             }
-            else if (Time.unscaledTime > searchEndTime)
+            else if (timedOut)
             {
                 discovery.Stop();
                 idleStatus = foundGames.Count > 0
-                    ? "Найдена игра другой версии: " + Describe(foundGames[0]) + ", у вас v" + Application.version + ". Нужна одинаковая версия"
+                    ? "Найдена несовместимая сборка: " + Describe(foundGames[0]) + ". У вас v" + Application.version +
+                        ". Запустите одинаковую сборку на обоих ПК"
                     : "Игра не найдена. Создана ли она на другом ПК в этой сети?";
             }
         }
@@ -325,6 +329,8 @@ namespace RacingProject.Network
         private static string Describe(LanDiscovery.Announcement game)
         {
             string version = string.IsNullOrEmpty(game.version) ? "старая версия" : "v" + game.version;
+            if (!game.Compatible && game.version == Application.version)
+                version += ", другой сетевой протокол";
             return game.hostName + " (" + game.address + ", " + version + ")";
         }
 
@@ -416,7 +422,7 @@ namespace RacingProject.Network
             foreach (LanDiscovery.Announcement game in foundGames)
             {
                 lines.Append('\n');
-                lines.Append(game.Compatible ? (++number) + " — " + Describe(game) : "× " + Describe(game) + " — другая версия");
+                lines.Append(game.Compatible ? (++number) + " — " + Describe(game) : "× " + Describe(game) + " — несовместимая сборка");
             }
             return lines.ToString();
         }
@@ -456,10 +462,14 @@ namespace RacingProject.Network
             bool isHost = request.ClientNetworkId == NetworkManager.ServerClientId;
             bool full = manager.ConnectedClientsIds.Count >= RoomController.RequiredPlayers;
 
+            bool compatible = isHost || (request.Payload != null && request.Payload.Length <= 128 &&
+                Encoding.UTF8.GetString(request.Payload) == LanDiscovery.ConnectionToken);
+
             response.CreatePlayerObject = false;
-            response.Approved = isHost || (!full && !room.GameStarted && !room.Solo);
+            response.Approved = isHost || (compatible && !full && !room.GameStarted && !room.Solo);
             if (!response.Approved)
-                response.Reason = room.Solo ? "Это одиночная игра" : full ? "В игре уже два игрока" : "Игра уже началась";
+                response.Reason = !compatible ? "Несовместимая сборка. Запустите одинаковую сборку на обоих ПК"
+                    : room.Solo ? "Это одиночная игра" : full ? "В игре уже два игрока" : "Игра уже началась";
         }
 
         // Соединение закрыто: вышли сами, хост закрыл игру или связь пропала
@@ -504,6 +514,8 @@ namespace RacingProject.Network
         {
             UnityTransport transport = manager.GetComponent<UnityTransport>();
             manager.NetworkConfig.NetworkTransport = transport;
+            manager.NetworkConfig.ProtocolVersion = LanDiscovery.WireProtocolVersion;
+            manager.NetworkConfig.ConnectionData = Encoding.UTF8.GetBytes(LanDiscovery.ConnectionToken);
             return transport;
         }
 

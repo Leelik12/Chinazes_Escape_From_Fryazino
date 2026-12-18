@@ -2,6 +2,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 using RacingProject.Hud;
+using RacingProject.Management;
 using RacingProject.Network;
 
 namespace RacingProject.Telemetry
@@ -14,8 +15,9 @@ namespace RacingProject.Telemetry
     // а при опросе по кадрам ускорение зависело от FPS
     public class CarTelemetryHandler : RoleSyncedBehaviour
     {
-        private ObjectTelemetryData telemetryDataData;
+        private ObjectTelemetryData telemetrySample;
         private SendingData _sendingData;
+        private PlayerHealth carHealth;
 
         [SerializeField] private Transform proxyTransform; // <-- прокси-точка, которая повторяет наклоны
 
@@ -45,12 +47,15 @@ namespace RacingProject.Telemetry
         private bool sending;
         private HudPanel hudPanel;
 
-        private bool ShouldSendToPlatform => sendWithoutRole || LocalPlayerRole.Current == PlayerRole.Driver;
+        private bool ShouldSendToPlatform => LocalPlayerRole.SimulatesPhysics
+            && (sendWithoutRole || LocalPlayerRole.Current == PlayerRole.Driver)
+            && (carHealth == null || !carHealth.IsDead)
+            && !(LocalPlayerRole.IsSolo && PauseMenu.IsOpen);
 
         private void Awake()
         {
             _sendingData = new SendingData();
-            telemetryDataData = _sendingData.ObjectTelemetryData;
+            carHealth = GetComponent<PlayerHealth>();
             hudPanel = new HudPanel("2DOF TELEMETRY", hudToggleKey, HudCorner.TopRight, 1, 420f, showHud);
         }
 
@@ -67,6 +72,8 @@ namespace RacingProject.Telemetry
 
         private void Update()
         {
+            // FixedUpdate не вызывается на локальной паузе, но фоновый поток должен остановиться.
+            if (sending && !ShouldSendToPlatform) StopSending();
             hudPanel.HandleInput();
         }
 
@@ -74,13 +81,14 @@ namespace RacingProject.Telemetry
         // а наклоны и ускорения приходят от водителя по сети
         private void OnGUI()
         {
+            if (!HudPanel.DebugVisible) return;
             string body =
                 $"Sending: {sending}\n" +
                 $"Скорость: {(rb != null ? rb.linearVelocity.magnitude * 3.6f : 0f):F0} км/ч\n" +
                 $"Pitch поверхности: {currentPitch:F2}°   Roll: {currentRoll:F2}°  (±{maxPlatformAngle:F0}°)\n" +
                 $"Ускорение: {currentLinearAcceleration:F2}   рыскание: {currentAngularVelocity:F3}  (±{maxPlatformVelocity:F0})\n" +
-                $"Angles → {telemetryDataData.Angles.x:F2}, {telemetryDataData.Angles.y:F2}\n" +
-                $"Velocity → {telemetryDataData.Velocity.x:F1}, {telemetryDataData.Velocity.y:F1}";
+                $"Angles → {telemetrySample.Angles.x:F2}, {telemetrySample.Angles.y:F2}\n" +
+                $"Velocity → {telemetrySample.Velocity.x:F1}, {telemetrySample.Velocity.y:F1}";
             hudPanel.Draw(body);
         }
 
@@ -91,10 +99,19 @@ namespace RacingProject.Telemetry
             {
                 UpdatePlatformVelocity();
                 UpdatePlatformAngles();
+                UpdateProxy();
+
+                // Углы и ускорения относятся к одному физическому такту.
+                telemetrySample = new ObjectTelemetryData(
+                    new Vector3(currentPitch, currentRoll, 0f),
+                    new Vector3(currentLinearAcceleration * 70f, currentAngularVelocity * 300f, 0f));
             }
 
             if (ShouldSendToPlatform)
+            {
+                _sendingData.Publish(telemetrySample);
                 StartSending();
+            }
             else
                 StopSending();
         }
@@ -110,7 +127,8 @@ namespace RacingProject.Telemetry
         private void StopSending()
         {
             if (!sending) return;
-            _sendingData.SendingStop();
+            if (!_sendingData.SendingStop())
+                Debug.LogWarning("2DOF: поток не подтвердил остановку; повторный запуск ждёт завершения предыдущего.");
             sending = false;
         }
 
@@ -138,15 +156,12 @@ namespace RacingProject.Telemetry
 
             currentAngularVelocity = Mathf.Lerp(currentAngularVelocity, Mathf.Clamp(localAngularVelocity.y, -maxPlatformVelocity, maxPlatformVelocity), 0.03f);
 
-            // Углы здесь не пишем: поток плагина мог прочитать промежуточное значение до UpdatePlatformAngles
-            telemetryDataData.Velocity = new Vector3(currentLinearAcceleration * 70, currentAngularVelocity * 300, 0);
+        }
 
-            // Добавляем наклоны на прокси-точку
+        private void UpdateProxy()
+        {
             if (proxyTransform != null)
-            {
                 proxyTransform.localRotation = Quaternion.Euler(currentPitch * 0.5f - currentLinearAcceleration, 0f, currentRoll);
-            }
-
         }
 
         private void UpdatePlatformAngles()
@@ -159,9 +174,6 @@ namespace RacingProject.Telemetry
             float targetRoll = NormalizeAngle(vehicleTransform.eulerAngles.z);
             targetRoll = Mathf.Clamp(targetRoll, -maxPlatformAngle, maxPlatformAngle);
             currentRoll = Mathf.Lerp(currentRoll, targetRoll, 0.04f);
-
-            Vector3 resultAngles = new Vector3(currentPitch, currentRoll, 0); // конечный возврат углов для передачи данных в платформу
-            telemetryDataData.Angles = resultAngles;
         }
 
         // Водитель отправляет данные, стрелок получает и применяет
@@ -173,10 +185,7 @@ namespace RacingProject.Telemetry
             stream.Serialize(ref currentAngularVelocity);
 
             if (!stream.IsWriting)
-            {
-                if (proxyTransform != null)
-                    proxyTransform.localRotation = Quaternion.Euler(currentPitch*0.5f - currentLinearAcceleration, 0f, currentRoll);
-            }
+                UpdateProxy();
         }
 
     }

@@ -100,7 +100,9 @@ namespace LogitechG29.Sample.Input
         public bool Shifter6 { get; private set; }
         public bool Shifter7 { get; private set; }
 
-        public float Steering { get; private set; }
+        private float steeringAxis;
+        private float steeringStick;
+        public float Steering => Mathf.Abs(steeringAxis) >= Mathf.Abs(steeringStick) ? steeringAxis : steeringStick;
         public float Throttle { get; private set; }
         public float Brake { get; private set; }
         public float Clutch { get; private set; }
@@ -414,13 +416,13 @@ namespace LogitechG29.Sample.Input
 
         public void OnSteering_Steering(InputAction.CallbackContext context)
         {
-            Steering = context.ReadValue<float>();
+            steeringAxis = context.ReadValue<float>();
             SteeringCallback?.Invoke(Steering);
         }
 
         public void OnSteering_Stick(InputAction.CallbackContext context)
         {
-            Steering = context.ReadValue<float>();
+            steeringStick = context.ReadValue<float>();
             SteeringCallback?.Invoke(Steering);
         }
 
