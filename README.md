@@ -4,7 +4,9 @@
 
 **[Скачать для Windows](https://github.com/Leelik12/Chinazes_Escape_From_Fryazino/releases/latest)** · [Как играть вдвоём](#coop) · [Управление](#controls)
 
-![Чёрный Tahoe вылетает из поворота во Фрязино, за ним два седана с турелями.](Docs/Media/fryazino-convoy.jpg)
+[![Трейлер Chinazes: Escape From Fryazino. Tahoe уходит от двух машин преследования. Нажми, чтобы открыть MP4.](Docs/Media/fryazino-trailer-poster.jpg)](https://github.com/Leelik12/Chinazes_Escape_From_Fryazino/releases/download/v1.3.0/Fryazino-Trailer.mp4)
+
+[Скачать трейлер (MP4)](https://github.com/Leelik12/Chinazes_Escape_From_Fryazino/releases/download/v1.3.0/Fryazino-Trailer.mp4) · [Кадр из игры без титров](Docs/Media/fryazino-convoy.jpg)
 
 ## Один экипаж
 
