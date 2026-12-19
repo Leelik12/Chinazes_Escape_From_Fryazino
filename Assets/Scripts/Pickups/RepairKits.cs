@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -98,7 +98,7 @@ namespace RacingProject.Pickups
         private bool Repair(int amount)
         {
             bool healed = carHealth.Heal(amount);
-            bool fixedParts = carDamage != null && carDamage.Repair();
+            bool fixedParts = carDamage != null && carDamage.Repair(healed);
             return healed || fixedParts;
         }
 

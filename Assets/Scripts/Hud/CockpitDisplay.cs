@@ -1,4 +1,4 @@
-﻿using TMPro;
+using TMPro;
 using UnityEngine;
 using RacingProject.Car;
 using RacingProject.Enemy;
@@ -117,7 +117,9 @@ namespace RacingProject.Hud
             float progress = recovery.HoldProgress;
             string text = (recovery.InWater ? "Машина в воде" : recovery.Flipped ? "Машина перевернулась" : "Машина застряла")
                           + "\nУдерживайте " + GameKeys.Tag(GameAction.Recover) + ", чтобы поставить её на дорогу";
-            if (progress > 0f)
+            if (recovery.RecoveryBlocked)
+                text = "Не нашлось безопасного места для возврата";
+            else if (progress > 0f)
                 text += "  " + Mathf.RoundToInt(progress * 100f) + "%";
             if (recoveryPrompt.text != text)
                 recoveryPrompt.text = text;

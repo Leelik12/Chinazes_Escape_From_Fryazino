@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 using RacingProject.Audio;
@@ -206,20 +206,34 @@ namespace RacingProject.Car
         }
 
         // Ремкомплект: чинит всё; false — чинить было нечего
-        public bool Repair()
+        public bool Repair(bool healthWasRepaired = false)
         {
             if (!IsServer) return false;
             bool any = flatMask.Value != 0 || radiator.Value || headlightMask.Value != 0 || cracks.Value > 0 || heat.Value > 0.01f;
+            if (!any)
+            {
+                // A kit that actually repaired health can clear latent wear. A healthy car
+                // merely sitting near a kit must not mutate anything or send repair effects.
+                if (healthWasRepaired)
+                {
+                    frontDamage = 0;
+                    overheatSaid = false;
+                }
+                return false;
+            }
+
+            bool hadCracks = cracks.Value != 0;
+            bool hadBrokenLights = headlightMask.Value != 0;
             flatMask.Value = 0;
             radiator.Value = false;
             heat.Value = 0f;
             headlightMask.Value = 0;
             cracks.Value = 0;
-            crackSeed.Value = Random.Range(1, int.MaxValue);
+            if (hadCracks) crackSeed.Value = Random.Range(1, int.MaxValue);
             frontDamage = 0;
             overheatSaid = false;
-            if (headlights != null) RepairHeadlightsRpc();
-            return any;
+            if (hadBrokenLights && headlights != null) RepairHeadlightsRpc();
+            return true;
         }
 
         [Rpc(SendTo.Everyone)]

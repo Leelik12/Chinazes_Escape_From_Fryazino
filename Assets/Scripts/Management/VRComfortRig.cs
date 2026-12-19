@@ -1,5 +1,6 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion.Turning;
+using UnityEngine.XR.Interaction.Toolkit.Samples.StarterAssets;
 
 namespace RacingProject.Management
 {
@@ -11,6 +12,7 @@ namespace RacingProject.Management
     {
         [SerializeField] private ContinuousTurnProvider smoothTurn;
         [SerializeField] private SnapTurnProvider snapTurn;
+        [SerializeField] private ControllerInputActionManager seatedTurnController;
 
         [Header("Затемнение краёв")]
         [Tooltip("Полусфера TunnelingVignette (XRI Starter Assets) на камере шлема")]
@@ -56,10 +58,16 @@ namespace RacingProject.Management
 
         private void OnViewModeChanged(ViewMode mode) => Apply();
 
-        private void Apply()
+        private void Apply() => ApplyTurnMode(ViewModeService.IsVR, VRComfort.Turn);
+
+        private void ApplyTurnMode(bool vr, VRComfort.TurnMode turn)
         {
-            bool vr = ViewModeService.IsVR;
-            bool snap = VRComfort.Turn == VRComfort.TurnMode.Snap;
+            bool snap = turn == VRComfort.TurnMode.Snap;
+            // Select the corresponding stick action as well as the provider. Otherwise the seated
+            // gunner's controller still sends smooth-turn input while only snap-turn is listening.
+            if (vr && seatedTurnController != null && seatedTurnController.smoothTurnEnabled == snap)
+                seatedTurnController.smoothTurnEnabled = !snap;
+
             if (smoothTurn != null) smoothTurn.enabled = vr && !snap;
             if (snapTurn != null) snapTurn.enabled = vr && snap;
         }

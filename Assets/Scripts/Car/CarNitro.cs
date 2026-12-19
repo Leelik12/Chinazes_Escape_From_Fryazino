@@ -1,4 +1,4 @@
-﻿using LogitechG29.Sample.Input;
+using LogitechG29.Sample.Input;
 using TMPro;
 using Unity.Netcode;
 using UnityEngine;
@@ -48,6 +48,7 @@ namespace RacingProject.Car
 
         private float charge = 1f;
         private bool active;
+        private bool requireBoostRelease;
 
         // Для приборов: одинаково у хоста и клиента
         public float Charge01 => IsSpawned ? networkCharge.Value : 1f;
@@ -65,7 +66,10 @@ namespace RacingProject.Car
         {
             if (!IsServer || !IsSpawned) return;
 
-            bool pressed = LocalPlayerRole.Controls(PlayerRole.Driver) && IsPressed();
+            bool rawPressed = LocalPlayerRole.Controls(PlayerRole.Driver) && IsPressed();
+            if (!rawPressed) requireBoostRelease = false;
+            else if (PauseMenu.BlocksInput) requireBoostRelease = true;
+            bool pressed = rawPressed && !PauseMenu.BlocksInput && !requireBoostRelease;
             if (!active && pressed && charge >= minChargeToStart)
                 active = true;
             else if (active && (!pressed || charge <= 0f))
@@ -107,6 +111,10 @@ namespace RacingProject.Car
 
         private void Update()
         {
+            // Solo freezes physics while paused; observe held input here as well.
+            if (IsServer && IsSpawned && PauseMenu.BlocksInput && LocalPlayerRole.Controls(PlayerRole.Driver) && IsPressed())
+                requireBoostRelease = true;
+
             bool isBoosting = IsSpawned && boosting.Value;
             if (isBoosting != shownBoosting)
             {

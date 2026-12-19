@@ -1,7 +1,8 @@
 using LogitechG29.Sample.Input;
 using UnityEngine;
 using UnityEngine.AI;
-using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
+using RacingProject.Tutorial;
 using RacingProject.Management;
 using RacingProject.Network;
 using RacingProject.Props;
@@ -37,9 +38,28 @@ namespace RacingProject.Car
         private float flippedTime;
         private float stuckTime;
         private float hold;
+        private RoomController room;
+        private PlayerHealth health;
+        private CarControllerSample controls;
+        private WheelCollider[] wheels;
+        private bool waitForRelease;
+        private float nextAnchorSample;
+        private int dryGroundedSamples;
+        private int nextAnchor;
+        private readonly SafePose[] anchors = new SafePose[4];
+        private readonly RaycastHit[] groundHits = new RaycastHit[24];
+        private readonly Collider[] bodyHits = new Collider[40];
+        private struct SafePose
+        {
+            public bool valid, freeDrive, tutorial;
+            public Scene scene;
+            public Vector3 position;
+            public Quaternion rotation;
+        }
 
         // Можно ставить машину на колёса; доля удержания кнопки 0..1 — для подсказки на экранах
         public bool Available { get; private set; }
+        public bool RecoveryBlocked { get; private set; }
         public float HoldProgress => holdTime > 0f ? Mathf.Clamp01(hold / holdTime) : 0f;
         public bool Flipped => transform.up.y < 0.5f;
         public bool InWater => body != null && WaterVolume.UnderwaterTime(body) > 0f;
@@ -49,75 +69,255 @@ namespace RacingProject.Car
         private void Awake()
         {
             body = GetComponent<Rigidbody>();
+            health = GetComponent<PlayerHealth>();
+            controls = GetComponent<CarControllerSample>();
+            wheels = GetComponentsInChildren<WheelCollider>(true);
+        }
+
+        private Scene RecoveryScene(bool tutorial)
+        {
+            if (tutorial)
+                return SceneManager.GetSceneByName(TutorialCourse.SceneName);
+            return room != null ? room.gameObject.scene : gameObject.scene;
         }
 
         private void Update()
         {
-            if (!LocalPlayerRole.Controls(PlayerRole.Driver) || !LocalPlayerRole.SimulatesPhysics || body == null)
+            if (!LocalPlayerRole.Controls(PlayerRole.Driver) || !LocalPlayerRole.SimulatesPhysics || body == null ||
+                (health != null && health.IsDead))
             {
                 Available = false;
+                RecoveryBlocked = false;
                 hold = 0f;
+                dryGroundedSamples = 0;
                 return;
             }
 
+            bool holding = GameKeys.IsPressed(GameAction.Recover) || (input != null && input.Options);
+            if (!holding)
+            {
+                waitForRelease = false;
+                RecoveryBlocked = false;
+            }
+            if (PauseMenu.BlocksInput)
+            {
+                hold = 0f;
+                dryGroundedSamples = 0;
+                if (holding) waitForRelease = true;
+                return;
+            }
+
+            if (room == null) room = FindFirstObjectByType<RoomController>();
             float dt = Time.deltaTime;
             flippedTime = Flipped ? flippedTime + dt : 0f;
-            bool pushing = input != null && (input.Throttle > 0.3f || input.Brake > 0.3f);
-            // Отпущенный газ (чтобы нажать R) застревание не сбрасывает — только движение
+            bool reverse = LocalPlayerRole.IsSolo && controls != null && controls.CurrentGear == 7;
+            bool pushing = input != null && (reverse ? input.Brake > 0.3f : input.Throttle > 0.3f);
+            // Once armed, release the pedal and press R. Ordinary braking does not arm recovery.
             if (body.linearVelocity.magnitude * 3.6f >= stuckSpeedKmh) stuckTime = 0f;
             else if (pushing) stuckTime += dt;
-            // Из воды можно вытащить сразу, как машина ушла под поверхность
+            else if (stuckTime <= stuckDelay) stuckTime = 0f;
             Available = flippedTime > flippedDelay || stuckTime > stuckDelay || WaterVolume.UnderwaterTime(body) > 1f;
 
-            bool holding = GameKeys.IsPressed(GameAction.Recover) || (input != null && input.Options);
-            hold = Available && holding ? hold + dt : 0f;
+            RecordAnchor();
+            hold = Available && holding && !waitForRelease ? hold + dt : 0f;
             if (hold >= holdTime)
                 Recover();
+        }
+
+        private void RecordAnchor()
+        {
+            if (Time.time < nextAnchorSample) return;
+            nextAnchorSample = Time.time + 0.25f;
+            bool tutorial = room != null && room.Tutorial;
+            bool freeDrive = room != null && room.FreeDrive && !tutorial;
+            Scene expectedScene = RecoveryScene(tutorial);
+            if (!expectedScene.IsValid() || !expectedScene.isLoaded || Available || InWater ||
+                transform.up.y < 0.9f || Mathf.Abs(body.linearVelocity.y) > 1.25f ||
+                body.angularVelocity.sqrMagnitude > 1.2f || wheels.Length < 4)
+            {
+                dryGroundedSamples = 0;
+                return;
+            }
+
+            foreach (var wheel in wheels)
+            {
+                if (!wheel || !wheel.enabled || !wheel.GetGroundHit(out var hit) ||
+                    !hit.collider || hit.collider.attachedRigidbody || hit.collider.gameObject.scene != expectedScene ||
+                    WaterVolume.Contains(hit.point + Vector3.up * 0.15f))
+                {
+                    dryGroundedSamples = 0;
+                    return;
+                }
+            }
+
+            if (++dryGroundedSamples < 3) return;
+            var rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(transform.forward, Vector3.up), Vector3.up);
+            var prior = anchors[(nextAnchor + anchors.Length - 1) % anchors.Length];
+            if (prior.valid && prior.scene == expectedScene && prior.freeDrive == freeDrive && prior.tutorial == tutorial &&
+                (prior.position - body.position).sqrMagnitude < 9f) return;
+            anchors[nextAnchor] = new SafePose
+            {
+                valid = true, scene = expectedScene, tutorial = tutorial, freeDrive = freeDrive,
+                position = body.position, rotation = rotation
+            };
+            nextAnchor = (nextAnchor + 1) % anchors.Length;
         }
 
         private void Recover()
         {
             hold = 0f;
+            waitForRelease = true;
+            if (room == null) room = FindFirstObjectByType<RoomController>();
+
+            if (!TryRecoveryPose(out Vector3 position, out Quaternion rotation))
+            {
+                // Keep the car and progress exactly where they are. In particular, never
+                // fire Recovered (which advances the tutorial) for a failed attempt.
+                RecoveryBlocked = true;
+                return;
+            }
+
+            RecoveryBlocked = false;
             flippedTime = 0f;
             stuckTime = 0f;
             Available = false;
-
-            Vector3 origin = transform.position;
-            Vector3 position = origin;
-            bool submerged = WaterVolume.UnderwaterTime(body) > 0f;
-            int agent = CarAgentType();
-            NavMeshQueryFilter road = new NavMeshQueryFilter { agentTypeID = agent, areaMask = 1 << NavMesh.GetAreaFromName(RoadArea) };
-            NavMeshQueryFilter any = new NavMeshQueryFilter { agentTypeID = agent, areaMask = NavMesh.AllAreas };
-            // Из озера — сначала на ближайший берег (дно закрыто для NavMesh), от него уже ищется дорога
-            if (submerged && NavMesh.SamplePosition(position, out NavMeshHit shore, waterSearchRadius, any))
-                position = shore.position;
-            bool hasStockRoad = NavMesh.SamplePosition(position, out NavMeshHit hit, searchRadius, road);
-            if (hasStockRoad
-                || NavMesh.SamplePosition(position, out hit, searchRadius, any))
-                position = hit.position;
-            position += Vector3.up * dropHeight;
-
-            Vector3 forward = transform.forward;
-            forward.y = 0f;
-            if (forward.sqrMagnitude < 0.01f) forward = Vector3.ProjectOnPlane(transform.up, Vector3.up);
-            Quaternion rotation = Quaternion.LookRotation(forward.sqrMagnitude > 0.01f ? forward : Vector3.forward);
-
-            if (LocalPlayerRole.IsSolo && FindFirstObjectByType<RoomController>() is { FreeDrive: true } &&
-                FindFirstObjectByType<FreeDriveRoadRecovery>() is { } arrivals &&
-                arrivals.TryGetPose(origin, forward, body, submerged ? waterSearchRadius : searchRadius,
-                    out Vector3 roadPosition, out Quaternion roadHeading) &&
-                (!hasStockRoad || FreeDriveRoadRecovery.DistanceScore(roadPosition, origin) <=
-                    FreeDriveRoadRecovery.DistanceScore(position - Vector3.up*dropHeight, origin) + 25f))
-            {
-                position = roadPosition + Vector3.up*dropHeight;
-                rotation = roadHeading;
-            }
+            dryGroundedSamples = 0;
             body.linearVelocity = Vector3.zero;
             body.angularVelocity = Vector3.zero;
             body.position = position;
             body.rotation = rotation;
             transform.SetPositionAndRotation(position, rotation);
             Recovered?.Invoke();
+        }
+
+        private bool TryRecoveryPose(out Vector3 position, out Quaternion rotation)
+        {
+            Vector3 origin = transform.position;
+            position = origin;
+            Vector3 forward = Vector3.ProjectOnPlane(transform.forward, Vector3.up);
+            if (forward.sqrMagnitude < 0.01f) forward = Vector3.ProjectOnPlane(transform.up, Vector3.up);
+            if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
+            rotation = Quaternion.LookRotation(forward, Vector3.up);
+            bool tutorial = room != null && room.Tutorial;
+            bool freeDrive = LocalPlayerRole.IsSolo && room != null && room.FreeDrive && !tutorial;
+            Scene expectedScene = RecoveryScene(tutorial);
+            if (!expectedScene.IsValid() || !expectedScene.isLoaded) return false;
+
+            bool submerged = InWater;
+            Vector3 probe = origin;
+            int agent = CarAgentType(), roadArea = NavMesh.GetAreaFromName(RoadArea);
+            NavMeshQueryFilter any = new NavMeshQueryFilter { agentTypeID = agent, areaMask = NavMesh.AllAreas };
+            if (submerged && NavMesh.SamplePosition(origin, out var shore, waterSearchRadius, any))
+                probe = shore.position;
+
+            bool safeRoad = false;
+            if (roadArea >= 0)
+            {
+                var filter = new NavMeshQueryFilter { agentTypeID = agent, areaMask = 1 << roadArea };
+                safeRoad = NavMesh.SamplePosition(probe, out var road, searchRadius, filter) &&
+                    TryGroundedPose(road.position, rotation, expectedScene, dropHeight, out position);
+            }
+            Vector3 newPosition = default;
+            Quaternion newHeading = default;
+            bool safeNew = freeDrive && TryNewRoad(origin, forward, expectedScene, submerged, out newPosition, out newHeading);
+            if (safeNew && (!safeRoad || FreeDriveRoadRecovery.DistanceScore(origin, newPosition) <=
+                FreeDriveRoadRecovery.DistanceScore(origin, position) + 25f))
+            {
+                position = newPosition;
+                rotation = newHeading;
+                return true;
+            }
+            if (safeRoad) return true;
+
+            if ((submerged || !freeDrive) && NavMesh.SamplePosition(probe, out var other, searchRadius, any) &&
+                TryGroundedPose(other.position, rotation, expectedScene, dropHeight, out position))
+                return true;
+
+            // Prefer a previous road position to dumping the player onto dry but impassable terrain.
+            float limit = submerged ? waterSearchRadius : Mathf.Max(searchRadius, 120f);
+            for (int i = 1; i <= anchors.Length; i++)
+            {
+                SafePose old = anchors[(nextAnchor + anchors.Length - i) % anchors.Length];
+                if (!old.valid || old.scene != expectedScene || old.tutorial != tutorial || old.freeDrive != freeDrive ||
+                    (old.position - origin).sqrMagnitude > limit * limit) continue;
+
+                // Anchor stores a body pose, not ground height; revalidate the surface underneath.
+                if (TryGroundedPose(old.position - Vector3.up * 1.15f, old.rotation, expectedScene, 1.5f, out position))
+                {
+                    rotation = old.rotation;
+                    return true;
+                }
+            }
+
+            return freeDrive && !submerged && NavMesh.SamplePosition(probe, out var fallback, searchRadius, any) &&
+                TryGroundedPose(fallback.position, rotation, expectedScene, dropHeight, out position);
+        }
+
+        private bool TryNewRoad(Vector3 origin, Vector3 forward, Scene scene, bool submerged,
+            out Vector3 position, out Quaternion rotation)
+        {
+            position = origin;
+            rotation = Quaternion.identity;
+            var arrivals = FindFirstObjectByType<FreeDriveRoadRecovery>();
+            return arrivals != null && arrivals.gameObject.scene == scene &&
+                arrivals.TryGetPose(origin, forward, body, submerged ? waterSearchRadius : searchRadius, out var road, out rotation) &&
+                TryGroundedPose(road, rotation, scene, dropHeight, out position);
+        }
+
+        private bool TryGroundedPose(Vector3 hint, Quaternion rotation, Scene scene, float lift, out Vector3 position)
+        {
+            position = hint;
+            if (!TryFloor(hint, scene, out var center) || WaterVolume.Contains(center.point + Vector3.up * 0.18f))
+                return false;
+
+            Vector3 surface = center.point;
+            for (int x = -1; x <= 1; x += 2)
+            for (int z = -1; z <= 1; z += 2)
+            {
+                Vector3 test = surface + rotation * new Vector3(x * 1.05f, 0f, z * 1.95f);
+                if (!TryFloor(test, scene, out var foot) || Mathf.Abs(foot.point.y - surface.y) > 0.38f ||
+                    WaterVolume.Contains(foot.point + Vector3.up * 0.18f)) return false;
+            }
+
+            float top = Mathf.Max(0.65f, lift) + 1.45f;
+            float bottom = 0.38f;
+            int count = Physics.OverlapBoxNonAlloc(surface + Vector3.up * ((top + bottom) * 0.5f),
+                new Vector3(1.12f, (top - bottom) * 0.5f, 2.45f), bodyHits, rotation, ~0,
+                QueryTriggerInteraction.Ignore);
+            if (count == bodyHits.Length) return false;
+
+            for (int i = 0; i < count; i++)
+            {
+                Collider c = bodyHits[i];
+                if (!c || c == center.collider || c.attachedRigidbody == body || c.transform.IsChildOf(transform)) continue;
+                if (c is TerrainCollider && c.gameObject.scene == scene) continue;
+                if (c.gameObject.layer == LayerMask.NameToLayer(RoadArea) && c.gameObject.scene == scene && !c.attachedRigidbody) continue;
+                return false;
+            }
+
+            position = surface + Vector3.up * lift;
+            return true;
+        }
+
+        private bool TryFloor(Vector3 hint, Scene scene, out RaycastHit floor)
+        {
+            floor = default;
+            int count = Physics.RaycastNonAlloc(hint + Vector3.up * 1.25f, Vector3.down, groundHits, 2.4f, ~0,
+                QueryTriggerInteraction.Ignore);
+            if (count == groundHits.Length) return false;
+
+            float nearest = float.PositiveInfinity;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = groundHits[i];
+                Collider c = hit.collider;
+                if (!c || c.attachedRigidbody || hit.normal.y < 0.84f || c.gameObject.scene != scene ||
+                    c.transform.IsChildOf(transform) || hit.distance >= nearest) continue;
+                floor = hit;
+                nearest = hit.distance;
+            }
+
+            return !float.IsPositiveInfinity(nearest);
         }
 
         // NavMesh для машин запечён под тип агента «Car» (по нему ездят враги); без него — тип по умолчанию

@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.InputSystem;
 using RacingProject.Management;
 
@@ -61,10 +61,13 @@ namespace RacingProject.Desktop
                 return;
             }
 
-            Vector2 delta = mouse.delta.ReadValue() * sensitivity;
-            yaw += delta.x;
-            if (maxYaw > 0f)
-                yaw = Mathf.Clamp(yaw, -maxYaw, maxYaw);
+            ApplyLookDelta(mouse.delta.ReadValue() * sensitivity);
+        }
+
+        private void ApplyLookDelta(Vector2 delta)
+        {
+            float nextYaw = yaw + delta.x;
+            yaw = maxYaw > 0f ? Mathf.Clamp(nextYaw, -maxYaw, maxYaw) : Mathf.DeltaAngle(0f, nextYaw);
             pitch = Mathf.Clamp(pitch - delta.y, minPitch, maxPitch);
 
             transform.localRotation = Quaternion.Euler(pitch, baseYaw + yaw, 0f);
