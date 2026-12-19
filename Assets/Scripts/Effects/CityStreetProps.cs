@@ -18,9 +18,10 @@ namespace RacingProject.Effects
         Mesh sheetMesh;
         Vector3[] clothVertices, clothRest;
         Vector3 cartHome, cartVelocity, moveDir;
-        float cartSpin, lastTap, wake, wakeSign, wakePhase;
-        bool cartSliding, didLayCloth;
-        Quaternion cartGroundRot;
+        float cartSpin, lastTap, wake, wakeSign;
+        bool cartSliding, cartDisplaced, didLayCloth;
+        Quaternion cartRestRotation;
+        Vector3 cartRestPosition;
 
         internal void Place()
         {
@@ -155,8 +156,10 @@ namespace RacingProject.Effects
                     new Vector3(-.235f,.94f,-.54f)+Vector3.right*.014f*i,.030f,3,8);
             cartRenderer=Object("Market lay-by / worn wire trolley",transform,b.Build("Trolley braid, basket and caster struts"),0,1,2,3);
             cart=cartRenderer.transform;
-            cartHome=hit.point; cartGroundRot=Quaternion.FromToRotation(Vector3.up,hit.normal);
-            cart.SetPositionAndRotation(cartHome+.018f*hit.normal,cartGroundRot*Quaternion.Euler(0,83,0));
+            cartHome=hit.point;
+            cartRestPosition=cartHome+.018f*hit.normal;
+            cartRestRotation=Quaternion.FromToRotation(Vector3.up,hit.normal)*Quaternion.Euler(0,83,0);
+            cart.SetPositionAndRotation(cartRestPosition,cartRestRotation);
         }
 
         void BuildCloth(Vector3 floor,Quaternion orientation)
@@ -224,6 +227,16 @@ namespace RacingProject.Effects
             {
                 Vector3 p=cart.position;
                 cartRenderer.enabled=(p-eye).sqrMagnitude<68f*68f;
+                // Cosmetic, collider-free trolley. Once both viewer and shared vehicle have left the
+                // lay-by, restore the authored pose out of sight; local bumps cannot accumulate forever.
+                if (cartDisplaced && !cartRenderer.enabled && (car.position-cartHome).sqrMagnitude>80f*80f)
+                {
+                    cart.SetPositionAndRotation(cartRestPosition,cartRestRotation);
+                    cartSliding=cartDisplaced=false;
+                    cartSpin=0f;
+                    cartVelocity=Vector3.zero;
+                    p=cartRestPosition;
+                }
                 if((car.position-p).sqrMagnitude<27f && Time.time>=lastTap && speed.sqrMagnitude>2.7f &&
                     TryBumper(car,carShape,oldPos,p,speed,ray,out var contact))
                 {
@@ -233,7 +246,7 @@ namespace RacingProject.Effects
                     moveDir=(along.normalized*.80f+outward*.51f).normalized;
                     cartVelocity=moveDir*Mathf.Min(4.0f,.65f+along.magnitude*.19f);
                     cartSpin=Vector3.Dot(moveDir,cart.right)*75f;
-                    cartSliding=true;
+                    cartSliding=cartDisplaced=true;
                     SoundLibrary.Play(SoundLibrary.Sfx.HitMetal,contact,.43f,1.22f);
                 }
                 if(cartSliding) Slide(dt,car,ray);
@@ -248,7 +261,7 @@ namespace RacingProject.Effects
                 float lane=Vector3.Dot(delta,forward);
                 Vector3 across=delta-forward*lane;across.y=0f;
                 float impulse=0f;
-                if(visible && flat<12f && Mathf.Abs(delta.y)<2.9f && speed.sqrMagnitude>24f &&
+                if(flat<12f && Mathf.Abs(delta.y)<2.9f && speed.sqrMagnitude>24f &&
                     lane>-8.5f && lane<3f && across.sqrMagnitude<7.2f*7.2f &&
                     !CityStreetResponse.Blocked(car.position+Vector3.up*.9f,sheet.position+Vector3.up*.92f,car,ray))
                 {
@@ -257,7 +270,7 @@ namespace RacingProject.Effects
                         Mathf.Clamp01((speed.magnitude-3f)/18f);
                 }
                 wake=Mathf.Max(impulse,wake*Mathf.Exp(-2.2f*dt));
-                if(visible && (wake>.008f || didLayCloth)) AnimateCloth(dt);
+                if(visible && (wake>.008f || didLayCloth)) AnimateCloth();
             }
         }
 
@@ -310,17 +323,22 @@ namespace RacingProject.Effects
             if(cartVelocity.sqrMagnitude<.015f)cartSliding=false;
         }
 
-        void AnimateCloth(float dt)
+        void AnimateCloth()
         {
-            wakePhase+=dt*(5.2f+wake*7.4f);
+            // Derive the ripple phase from shared time, not the number of frames this seat saw it.
+            var net=Unity.Netcode.NetworkManager.Singleton;
+            double seconds=net!=null && net.IsListening ? net.ServerTime.Time : Time.timeAsDouble;
+            // Each sine has its own wrapped phase; wrapping both at the same period would pop.
+            float primary=(float)((seconds*5.2)%(2.0*System.Math.PI));
+            float secondary=(float)((seconds*(5.2*1.71))%(2.0*System.Math.PI));
             int face=clothRest.Length/2;
             for(int i=0;i<face;i++)
             {
                 var p=clothRest[i];
                 float v=Mathf.Clamp01((1.37f-p.y)/1.12f);
                 float pin=v*v;
-                float surf=Mathf.Sin(wakePhase-p.x*4.6f+v*5f)*.35f+
-                    Mathf.Sin(wakePhase*1.71f+p.x*9.8f)*.17f;
+                float surf=Mathf.Sin(primary-p.x*4.6f+v*5f)*.35f+
+                    Mathf.Sin(secondary+p.x*9.8f)*.17f;
                 p.z+=wakeSign*wake*pin*(.26f+surf*.58f);
                 p.y+=wake*pin*(.09f+.07f*surf);
                 clothVertices[i]=clothVertices[i+face]=p;

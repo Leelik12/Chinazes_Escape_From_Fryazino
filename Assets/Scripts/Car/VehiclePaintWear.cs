@@ -18,6 +18,7 @@ namespace RacingProject.Car
         private readonly Transform car;
         private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
         private readonly Vector4[] marks = new Vector4[Capacity];
+        private int uploadedCount = -1;
         private readonly List<Panel> panels = new List<Panel>(2);
         private readonly struct Panel
         {
@@ -67,17 +68,28 @@ namespace RacingProject.Car
         {
             int count = Mathf.Min(Capacity, damage.ScrapeMarkCount);
             if (count == 0 || panels.Count == 0 || !EnsureMaterial()) return;
-            for (int i = 0; i < count; ++i) marks[i] = damage.GetScrapeMark(i);
+            bool changed = count != uploadedCount;
+            for (int i = 0; i < count; ++i)
+            {
+                Vector4 mark = damage.GetScrapeMark(i);
+                if (marks[i].Equals(mark)) continue;
+                marks[i] = mark;
+                changed = true;
+            }
+            if (changed)
+            {
+                block.SetVectorArray(Scuffs, marks);
+                block.SetFloat(ScuffCount, count);
+                uploadedCount = count;
+            }
             block.SetMatrix(CarMatrix, car.worldToLocalMatrix);
-            block.SetVectorArray(Scuffs, marks);
-            block.SetFloat(ScuffCount, count);
             foreach (Panel panel in panels)
             {
-                if (panel.filter == null || panel.renderer == null || !panel.renderer.enabled ||
+                if (panel.filter == null || panel.renderer == null || !panel.renderer.enabled || panel.renderer.forceRenderingOff ||
                     !panel.renderer.gameObject.activeInHierarchy ||
                     panel.renderer.shadowCastingMode == ShadowCastingMode.ShadowsOnly) continue;
                 Mesh mesh = panel.filter.sharedMesh;
-                if (mesh == null || panel.subMesh >= mesh.subMeshCount) continue;
+                if (mesh == null || panel.subMesh >= mesh.subMeshCount || mesh.GetIndexCount(panel.subMesh) == 0) continue;
                 Graphics.DrawMesh(mesh, panel.filter.transform.localToWorldMatrix, sharedPaintScar,
                     panel.filter.gameObject.layer, null, panel.subMesh, block, ShadowCastingMode.Off, false);
             }

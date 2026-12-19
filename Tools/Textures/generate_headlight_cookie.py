@@ -27,6 +27,22 @@ far = np.exp(np.clip(v, -1, 0.2) * 2.6)
 cut = 1 / (1 + np.exp((v - 0.2) / 0.04))
 img = np.clip((spot + fill) * far * cut * edge * stripes, 0, None)
 img = np.clip(img / img.max(), 0, 1) ** 0.85
+
+# Two overlapping headlamps light the same asphalt. Feeding their peak intensity into
+# the steep foreground angles clips the paint before the far lane is readable.
+# Angle, not screen position: keep throw towards the horizon and feather the upper cut.
+def ramp(lo, hi, value):
+    t = np.clip((value - lo) / (hi - lo), 0, 1)
+    return t * t * (3 - 2 * t)
+
+throw = .19 + .63 * ramp(-.075, .125, v)
+above_horizon = 1 - .78 * ramp(.115, .265, v)
+# On the Tahoe, the 6 degree down-angle and 74 degree spot put the local
+# horizon at v ~= .139. A broad upper shoulder lights vertical foliage
+# like a floodlight. Keep the pavement lobe, then feather upper spill
+# near the horizon instead of reducing the range or the whole light.
+low_beam_cutoff = 1 - .72 * ramp(.116, .205, v)
+img *= throw * above_horizon * low_beam_cutoff  # Shared energy: do not renormalize.
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 Image.fromarray((img * 255).astype(np.uint8), "L").convert("RGB").save(OUT)
 print("saved", OUT)

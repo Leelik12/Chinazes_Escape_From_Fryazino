@@ -3,6 +3,7 @@ using RacingProject.Audio;
 using RacingProject.Car;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
 
 namespace RacingProject.Enemy
 {
@@ -24,6 +25,7 @@ namespace RacingProject.Enemy
         private Transform tr;
         private readonly WheelCollider[] wheels = new WheelCollider[4];
         private Patch wallPool, projectedShade;
+        private BoxCollider shadowBody;
         private ParticleSystem shoulderPuff, shoulderClods;
         private Vector3 previous, signedPathStart, velocity;
         private float width, length, nextFx, nextSign;
@@ -63,6 +65,16 @@ namespace RacingProject.Enemy
                 if (light.name == "RSpot Light") fx.lampRight = light;
             }
             fx.rand = unchecked((uint)controller.GetInstanceID()) ^ 0x7b197cb1u;
+            // Cache a solid part of the actual vehicle (different pivots, sizes and rotations).
+            // Project through a point inside it, not through an arbitrary height above the pivot.
+            float largest = 0f;
+            foreach (var box in controller.GetComponentsInChildren<BoxCollider>())
+            {
+                if (!box.enabled || box.isTrigger) continue;
+                Vector3 size = Vector3.Scale(box.size, box.transform.lossyScale);
+                float volume = Mathf.Abs(size.x * size.y * size.z);
+                if (volume > largest) { fx.shadowBody = box; largest = volume; }
+            }
             fx.nextFx = Time.time + .04f * fx.Unit();
             fx.signedPathStart = fx.tr.position;
             fx.EnsureMirror();
@@ -78,6 +90,12 @@ namespace RacingProject.Enemy
             if (shoulderPuff != null) shoulderPuff.Clear();
             if (shoulderClods != null) shoulderClods.Clear();
             havePrevious = false;
+        }
+
+        private void OnDestroy()
+        {
+            wallPool?.Release();
+            projectedShade?.Release();
         }
 
         internal bool LampPosition(int side, out Vector3 p)
@@ -227,7 +245,7 @@ namespace RacingProject.Enemy
                           Mathf.Lerp(.81f, .29f, wall.distance / Mathf.Max(1f, distance)) * incidence;
             Light sun = RenderSettings.sun;
             if (sun != null) power *= Mathf.Lerp(1f, .28f, Mathf.InverseLerp(.2f, 1.2f, sun.intensity));
-            (wallPool ??= NewPatch(tr, "Corner headlamp wall pool", 0)).Paint(wall, extents,
+            (wallPool ??= NewPatch("Corner headlamp wall pool", 0)).Paint(wall, extents,
                 new Color(1.0f,.88f,.68f,power * .59f), .02f);
         }
 
@@ -247,37 +265,64 @@ namespace RacingProject.Enemy
 
         private void PaintYardShadow()
         {
-            if (currentSpeed < 1.5f || (tr.position - ActiveListener.Position).sqrMagnitude > 58f * 58f)
+            if (currentSpeed < 1.5f || shadowBody == null || !shadowBody.enabled ||
+                !shadowBody.gameObject.activeInHierarchy || (tr.position - ActiveListener.Position).sqrMagnitude > 58f * 58f)
             { projectedShade?.Hide(); return; }
-            Vector3 mid = tr.position + Vector3.up * .92f;
-            Vector3 side = Vector3.ProjectOnPlane(tr.right, Vector3.up).normalized;
-            if (!Probe(mid, side, 6.7f, tr, null, out var right) || !Probe(mid, -side, 6.7f, tr, null, out var left) ||
-                right.collider.attachedRigidbody != null || left.collider.attachedRigidbody != null ||
-                right.distance + left.distance > 10.1f || Mathf.Abs(right.normal.y) > .45f || Mathf.Abs(left.normal.y) > .45f)
-            { projectedShade?.Hide(); return; }
+
             CacheLamps();
-            Light fixture = null;
-            float closest = 16f * 16f;
-            foreach (var l in Lamps)
+            Transform body = shadowBody.transform;
+            Vector3 center = body.TransformPoint(shadowBody.center);
+            // At street-lamp height (>15m) the lamp that is closest in 3D often only
+            // casts onto the road. Prefer useful lateral light; allow one alternate
+            // if a building screens it. The real light range and cone are hard limits.
+            Light first = null, second = null;
+            float best = 0f, runnerUp = 0f;
+            foreach (var lamp in Lamps)
             {
-                if (!Live(l)) continue;
-                Vector3 ray = mid - l.transform.position;
-                float sq = ray.sqrMagnitude;
-                float cone = Mathf.Cos(l.spotAngle * .5f * Mathf.Deg2Rad);
-                if (sq < 1f || sq > closest || sq > l.range * l.range ||
-                    (l.type == LightType.Spot && Vector3.Dot(ray.normalized, l.transform.forward) <= cone)) continue;
-                closest = sq; fixture = l;
+                if (!Live(lamp) || lamp.range < 1f) continue;
+                Vector3 delta = center - lamp.transform.position;
+                float sq = delta.sqrMagnitude, rangeSq = lamp.range * lamp.range;
+                if (sq < .01f || sq > rangeSq) continue;
+                Vector3 direction = delta / Mathf.Sqrt(sq);
+                if (lamp.type == LightType.Spot && Vector3.Dot(direction,lamp.transform.forward) <
+                    Mathf.Cos(lamp.spotAngle * .5f * Mathf.Deg2Rad)) continue;
+                float lateral = 1f - direction.y * direction.y;
+                float score = lateral * Mathf.Sqrt(1f - sq / rangeSq);
+                if (score > best) { second = first; runnerUp = best; first = lamp; best = score; }
+                else if (score > runnerUp) { second = lamp; runnerUp = score; }
             }
-            if (fixture == null) { projectedShade?.Hide(); return; }
-            Vector3 origin = fixture.transform.position, line = (mid - origin).normalized;
-            Vector3 behind = mid + line * .12f;
-            if (IsBlocked(origin, mid, tr, null) || !Probe(behind, line, 7f, tr, null, out var wall) ||
-                (wall.collider != right.collider && wall.collider != left.collider) ||
-                !FitWall(behind, wall, tr, Mathf.Clamp(width * 2.0f,1.5f,3.8f), 1.32f, out var size))
-            { projectedShade?.Hide(); return; }
-            // Only a soft, directional proxy. It never replaces URP light shadows or changes world lighting.
-            (projectedShade ??= NewPatch(tr, "Yard wall silhouette proxy", 1)).Paint(wall, size,
-                new Color(.41f,.47f,.59f, Mathf.Lerp(.47f,.16f,wall.distance / 7f)), .025f);
+            if (!TryYardShadow(first, center) && !TryYardShadow(second, center)) projectedShade?.Hide();
+        }
+
+        private bool TryYardShadow(Light fixture, Vector3 center)
+        {
+            if (fixture == null) return false;
+            Vector3 origin = fixture.transform.position;
+            Vector3 away = Vector3.ProjectOnPlane(center - origin, Vector3.up).normalized;
+            // Keep the sample strictly inside the oriented collider, biased towards its
+            // upper, unlit shoulder. This works even if a model's local up is not Y.
+            Transform body = shadowBody.transform;
+            Vector3 bias = .58f * Vector3.up + .36f * away;
+            Vector3 local = new Vector3(Vector3.Dot(body.TransformVector(Vector3.right).normalized,bias),
+                Vector3.Dot(body.TransformVector(Vector3.up).normalized,bias),
+                Vector3.Dot(body.TransformVector(Vector3.forward).normalized,bias));
+            Vector3 sample = body.TransformPoint(shadowBody.center + Vector3.Scale(shadowBody.size * .5f,local));
+            Vector3 ray = sample - origin;
+            float d = ray.magnitude;
+            const float skin = .08f;
+            float reach = Mathf.Min(8f, fixture.range - d - skin);
+            if (d < .1f || reach < .2f || IsBlocked(origin, sample, tr, null)) return false;
+            Vector3 dir = ray / d;
+            if (fixture.type == LightType.Spot && Vector3.Dot(dir,fixture.transform.forward) <
+                Mathf.Cos(fixture.spotAngle * .5f * Mathf.Deg2Rad)) return false;
+            Vector3 behind = sample + dir * skin;
+            if (!Probe(behind, dir, reach, tr, null, out var wall) || wall.collider.attachedRigidbody != null ||
+                Mathf.Abs(wall.normal.y) > .42f || Vector3.Dot(wall.normal,-dir) < .20f ||
+                !FitWall(behind, wall, tr, Mathf.Clamp(width * 2f,1.5f,3.8f),1.32f,out var size)) return false;
+            // A single real wall is enough. Never draw if the ray first hits the road or a vehicle.
+            (projectedShade ??= NewPatch("Yard wall silhouette proxy", 1)).Paint(wall, size,
+                new Color(.41f,.47f,.59f, Mathf.Lerp(.47f,.16f,wall.distance / 8f)), .025f);
+            return true;
         }
 
         private bool TryShoulder(WheelCollider w, out Vector3 p, out Vector3 n)
@@ -366,10 +411,14 @@ namespace RacingProject.Enemy
             return result;
         }
 
-        private static Patch NewPatch(Transform parent, string name, int mode)
+        private Patch NewPatch(string name, int mode)
         {
             var node=new GameObject(name,typeof(MeshFilter),typeof(MeshRenderer));
-            node.transform.SetParent(parent,false);
+            // These are receiver-space marks. Parenting to the pursuer moves them
+            // away from the verified wall between the staggered physics probes.
+            var ownerScene = gameObject.scene;
+            if (ownerScene.IsValid() && ownerScene.isLoaded && node.scene != ownerScene)
+                SceneManager.MoveGameObjectToScene(node, ownerScene);
             var view=node.GetComponent<MeshRenderer>();
             node.GetComponent<MeshFilter>().sharedMesh=Quad;
             view.sharedMaterial=CueMaterial(mode);
@@ -387,12 +436,12 @@ namespace RacingProject.Enemy
             private readonly MaterialPropertyBlock block = new();
             internal Patch(Transform transform, Renderer r) { tr=transform;renderer=r; }
             internal void Hide() { if(renderer!=null) renderer.enabled=false; }
+            internal void Release() { if(tr!=null) Object.Destroy(tr.gameObject); }
             internal void Paint(RaycastHit hit, Vector2 extent, Color color, float lift)
             {
                 if (renderer.sharedMaterial == null || color.a < .017f) { Hide();return; }
                 tr.SetPositionAndRotation(hit.point+hit.normal*lift,Quaternion.LookRotation(hit.normal,Vector3.up));
-                Vector3 ps = tr.parent.lossyScale;
-                tr.localScale=new Vector3(extent.x/Mathf.Max(.01f,Mathf.Abs(ps.x)),extent.y/Mathf.Max(.01f,Mathf.Abs(ps.y)),1);
+                tr.localScale=new Vector3(extent.x, extent.y, 1f);
                 block.SetColor(Tint,color);
                 renderer.SetPropertyBlock(block);
                 renderer.enabled=true;

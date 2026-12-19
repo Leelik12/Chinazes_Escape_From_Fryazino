@@ -37,7 +37,7 @@ namespace RacingProject.EditorTools
                     string[] groups = mixer.FindMatchingGroups(string.Empty).Select(g => g.name).ToArray();
                     string[] expected = name switch
                     {
-                        "CarMixer" => new[] { "Master", "Vehicle", "Pursuers", "Combat", "Threat", "Crew UI" },
+                        "CarMixer" => new[] { "Master", "Vehicle", "Engine", "Pursuers", "Combat", "Threat", "Crew UI" },
                         "AmbientMixer" => new[] { "Master", "District", "Radio", "Rail" },
                         "MusikMixer" => new[] { "Master", "Score", "Stereo" },
                         _ => new[] { "Master" },
@@ -76,11 +76,13 @@ namespace RacingProject.EditorTools
                             vehicleMixes++;
                             var e = new SerializedObject(engine);
                             Require(HasClips(e, "layers", 4) && HasClips(e, "coastLayers", 4), issues, "Tahoe engine layer binding failed.");
+                            Require(e.FindProperty("output").objectReferenceValue is AudioMixerGroup motor && motor.name == "Engine", issues, "Tahoe engine bypasses engine volume.");
                             var wheel = engine.GetComponent<WheelEffects>();
                             Require(wheel != null, issues, "No wheel audio controller on the player vehicle.");
                             if (wheel != null)
                             {
                                 var w = new SerializedObject(wheel);
+                                Require(w.FindProperty("audioOutput").objectReferenceValue is AudioMixerGroup tyres && tyres.name == "Vehicle", issues, "Tyres and suspension must not follow engine volume.");
                                 Require(HasClips(w, "landingClips", 3)
                                     && w.FindProperty("wetClip")?.objectReferenceValue is AudioClip
                                     && w.FindProperty("scrubClip")?.objectReferenceValue is AudioClip, issues, "Wheel/Airborne clip binding failed.");
@@ -98,6 +100,8 @@ namespace RacingProject.EditorTools
                                 var clips = e.FindPropertyRelative("clips");
                                 Require(clips.arraySize > 0, issues, $"Empty SFX: {(SoundLibrary.Sfx)kind}");
                                 Require(e.FindPropertyRelative("output").objectReferenceValue != null, issues, $"Unrouted SFX: {(SoundLibrary.Sfx)kind}");
+                                bool engineCue = (SoundLibrary.Sfx)kind is SoundLibrary.Sfx.Backfire or SoundLibrary.Sfx.GearShift;
+                                Require(e.FindPropertyRelative("output").objectReferenceValue is AudioMixerGroup bus && (bus.name == "Engine") == engineCue, issues, $"Wrong engine bus routing for {(SoundLibrary.Sfx)kind}.");
                                 for (int k = 0; k < clips.arraySize; k++)
                                 {
                                     var clip = clips.GetArrayElementAtIndex(k).objectReferenceValue as AudioClip;

@@ -1,4 +1,5 @@
 ﻿using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.UI;
 
 namespace RacingProject.Management
@@ -12,12 +13,17 @@ namespace RacingProject.Management
         private const float Distance = 0.06f;
         private const int OverlayQueue = 5000;
         private const int ZTestAlways = 8;
+        private const int DesktopHandoffFrames = 2;
+        private const float DesktopHandoffTimeout = .45f;
 
         private static ScreenFader instance;
 
         private Canvas canvas;
         private CanvasGroup group;
         private float from, to, start, duration;
+        private float handoffDeadline;
+        private int handoffFrames, handoffLastFrame;
+        private bool waitingForWorldFrame;
 
         public static float Alpha => instance != null ? instance.group.alpha : 0f;
 
@@ -26,11 +32,50 @@ namespace RacingProject.Management
         {
             if (instance == null)
                 instance = new GameObject("ScreenFader").AddComponent<ScreenFader>();
+            instance.waitingForWorldFrame = false;
             instance.from = instance.group.alpha;
             instance.to = alpha;
             instance.start = Time.unscaledTime;
             instance.duration = Mathf.Max(0.01f, seconds);
             instance.enabled = true;
+        }
+
+        // Let the new desktop camera finish its first world renders before revealing it.
+        // Never render twice ourselves or wait indefinitely when a monitor is not drawing.
+        public static void RevealAfterDesktopHandoff(float seconds)
+        {
+            if (ViewModeService.IsVR)
+            {
+                FadeTo(0f, seconds);
+                return;
+            }
+
+            FadeTo(0f, seconds);
+            instance.from = instance.group.alpha = 1f;
+            instance.canvas.enabled = true;
+            instance.handoffFrames = 0;
+            instance.handoffLastFrame = -1;
+            instance.handoffDeadline = Time.unscaledTime + DesktopHandoffTimeout;
+            instance.waitingForWorldFrame = true;
+            instance.FollowCamera();
+        }
+
+        private void ObserveWorldFrame(ScriptableRenderContext context, Camera camera)
+        {
+            if (!waitingForWorldFrame || camera.cameraType != CameraType.Game ||
+                camera.targetTexture != null || camera != Camera.main ||
+                handoffLastFrame == Time.frameCount)
+                return;
+
+            handoffLastFrame = Time.frameCount;
+            if (++handoffFrames >= DesktopHandoffFrames)
+                BeginReveal();
+        }
+
+        private void BeginReveal()
+        {
+            waitingForWorldFrame = false;
+            start = Time.unscaledTime;
         }
 
         private void Awake()
@@ -65,11 +110,14 @@ namespace RacingProject.Management
         private void OnEnable()
         {
             Application.onBeforeRender += FollowCamera;
+            RenderPipelineManager.endCameraRendering += ObserveWorldFrame;
         }
 
         private void OnDisable()
         {
             Application.onBeforeRender -= FollowCamera;
+            RenderPipelineManager.endCameraRendering -= ObserveWorldFrame;
+            waitingForWorldFrame = false;
         }
 
         private void OnDestroy()
@@ -89,6 +137,11 @@ namespace RacingProject.Management
         private void LateUpdate()
         {
             FollowCamera();
+            if (waitingForWorldFrame)
+            {
+                if (Time.unscaledTime < handoffDeadline) return;
+                BeginReveal();
+            }
             float k = Mathf.Clamp01((Time.unscaledTime - start) / duration);
             group.alpha = Mathf.Lerp(from, to, Mathf.SmoothStep(0f, 1f, k));
             canvas.enabled = group.alpha > 0.001f;

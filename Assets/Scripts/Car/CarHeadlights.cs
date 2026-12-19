@@ -18,6 +18,7 @@ namespace RacingProject.Car
             [Tooltip("Ореол стекла фары")]
             public Transform glow;
             [HideInInspector] public float intensity;
+            [System.NonSerialized] public Quaternion mountRotation;
             [HideInInspector] public Vector3 glowScale;
             [HideInInspector] public Renderer beam;
             [HideInInspector] public bool broken;
@@ -52,6 +53,8 @@ namespace RacingProject.Car
         private static readonly int NearFadeId = Shader.PropertyToID("_NearFade");
         private MaterialPropertyBlock block;
         private Color beamColor = Color.white;
+        private int roadMask;
+        private float nextAimSample, targetPitch, roadPitch;
 
         public int BrokenCount
         {
@@ -66,11 +69,14 @@ namespace RacingProject.Car
         private void Awake()
         {
             block = new MaterialPropertyBlock();
+            int road = LayerMask.NameToLayer("Road");
+            roadMask = road < 0 ? 0 : 1 << road;
             if (beamMaterial != null && beamMaterial.HasProperty(ColorId)) beamColor = beamMaterial.GetColor(ColorId);
             foreach (Headlight h in headlights)
             {
                 if (h.light == null) continue;
                 h.intensity = h.light.intensity;
+                h.mountRotation = h.light.transform.localRotation;
                 if (h.glow != null) h.glowScale = h.glow.localScale;
                 if (beamMaterial != null) h.beam = CreateBeam(h.light.transform);
             }
@@ -99,6 +105,12 @@ namespace RacingProject.Car
 
         private void OnDisable()
         {
+            if (roadPitch != 0f)
+            {
+                foreach (Headlight h in headlights)
+                    if (h.light != null) h.light.transform.localRotation = h.mountRotation;
+            }
+            nextAimSample = targetPitch = roadPitch = 0f;
             if (deformation == null) return;
             deformation.PartsDetached -= OnPartsDetached;
         }
@@ -161,8 +173,53 @@ namespace RacingProject.Car
             return intensity * attack * (1f - Mathf.SmoothStep(0f,1f,t));
         }
 
+        internal static float DownhillPitch(Vector3 carForward, Vector3 roadForward)
+        {
+            static float Grade(Vector3 dir) =>
+                Mathf.Atan2(dir.y, new Vector2(dir.x, dir.z).magnitude) * Mathf.Rad2Deg;
+            float relativeDrop = Grade(carForward) - Grade(roadForward);
+            // Follow downward grade only. Preserve the authored throw on flat or uphill roads
+            // and do not double-compensate if the car is already pitched by its suspension.
+            float engage = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.2f, 2.6f, relativeDrop));
+            return Mathf.Clamp(relativeDrop - .55f, 0f, 5.75f) * engage;
+        }
+
+        private float SampleRoadPitch()
+        {
+            if (roadMask == 0 || transform.up.y < .65f) return 0f;
+            Vector3 forward = transform.forward;
+            Vector3 flat = Vector3.ProjectOnPlane(forward, Vector3.up).normalized;
+            if (flat.sqrMagnitude < .5f) return 0f;
+            Vector3 at = transform.position;
+            Vector3 origin = at + Vector3.up * 3.3f;
+            // Two bounded taps on the paved receiver, not the camera or any foliage. Both must
+            // be on a plausible near road; intersections or an off-road car fall back to stock aim.
+            if (!Physics.Raycast(origin + flat * 3.1f, Vector3.down, out var near, 8.5f, roadMask, QueryTriggerInteraction.Ignore) ||
+                !Physics.Raycast(origin + flat * 11.5f, Vector3.down, out var far, 8.5f, roadMask, QueryTriggerInteraction.Ignore) ||
+                near.normal.y < .78f || far.normal.y < .78f || Mathf.Abs(near.point.y - at.y) > 2.3f ||
+                Mathf.Abs(far.point.y - near.point.y) > 2.8f) return 0f;
+            return DownhillPitch(forward, far.point - near.point);
+        }
+
+        private void UpdateRoadAim()
+        {
+            if (Time.time >= nextAimSample)
+            {
+                nextAimSample = Time.time + .13f;
+                targetPitch = SampleRoadPitch();
+            }
+            float next = Mathf.Lerp(roadPitch, targetPitch, 1f - Mathf.Exp(-8f * Time.deltaTime));
+            if (Mathf.Abs(next - targetPitch) < .012f) next = targetPitch;
+            if (Mathf.Approximately(roadPitch, next)) return;
+            roadPitch = next;
+            var tilt = Quaternion.AngleAxis(roadPitch, Vector3.right);
+            foreach (Headlight h in headlights)
+                if (h.light != null) h.light.transform.localRotation = h.mountRotation * tilt;
+        }
+
         private void Update()
         {
+            UpdateRoadAim();
             float wet = WheelEffects.Wetness;
             float beam = Mathf.Lerp(dryBeam, wetBeam, wet);
             foreach (Headlight h in headlights)

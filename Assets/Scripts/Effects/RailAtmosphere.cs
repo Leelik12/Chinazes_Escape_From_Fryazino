@@ -36,7 +36,8 @@ namespace RacingProject.Effects
         private MeshRenderer railRenderer, reflection;
         private ParticleSystem spray;
         private RailCrossing paintedCrossing;
-        private Transform windshield;
+        private Transform windshield, receiverCar;
+        private readonly RaycastHit[] glassHits = new RaycastHit[16];
         private MaterialPropertyBlock block;
         private float washStrength, washSide, nextGlassFind, nextReflectionProbe, emissionNight = -1f;
         private uint seed = 0xb7d412acu;
@@ -392,8 +393,10 @@ namespace RacingProject.Effects
                 {
                     Rigidbody body = bodies[i];
                     if (!body || !body.gameObject.activeInHierarchy || (body.transform.position - eye).sqrMagnitude > 55f * 55f) continue;
+                    if (!windshield) FindGlass();
+                    if (!windshield || (windshield.position - eye).sqrMagnitude > 7f * 7f) break;
                     var car = body.transform;
-                    Vector3 p = car.InverseTransformPoint(eye);
+                    Vector3 p = car.InverseTransformPoint(windshield.position);
                     float broadside = Mathf.Abs(p.x);
                     if (broadside < 3.5f || broadside > 42f) continue;
                     float along = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(15f, 24f, Mathf.Abs(p.z)));
@@ -402,15 +405,11 @@ namespace RacingProject.Effects
                     float cell = i == 0 || i == bodies.Length - 1 ? 3.55f : 3.28f;
                     float litWindow = Mathf.SmoothStep(.25f, 1f, .5f + .5f * Mathf.Cos((p.z + i * .69f) * (6.283185f / cell)));
                     float pulse = distance * Mathf.Lerp(.16f, 1f, litWindow);
-                    if (pulse <= glow) continue;
+                    if (pulse <= Mathf.Max(glow, .001f)) continue;
+                    Vector3 source = car.TransformPoint(Mathf.Sign(p.x) * 3.51f, 6.15f, Mathf.Clamp(p.z, -20f, 20f));
+                    if (!WindowVisible(windshield.position, source, body)) continue;
                     glow = pulse;
-                    if (!windshield) FindGlass();
-                    if (windshield)
-                    {
-                        Vector3 source = car.TransformPoint(Mathf.Sign(p.x) * 3.51f, 6.15f, Mathf.Clamp(p.z, -20f, 20f));
-                        Vector3 delta = source - windshield.position;
-                        side = Mathf.Clamp(Vector3.Dot(windshield.right, delta.normalized) * 1.24f, -1f, 1f);
-                    }
+                    side = Mathf.Clamp(Vector3.Dot(windshield.right, (source - windshield.position).normalized) * 1.24f, -1f, 1f);
                 }
             }
 
@@ -423,6 +422,26 @@ namespace RacingProject.Effects
             float optics = Mathf.Lerp(.7f, 1f, WeatherController.SurfaceWetness);
             block.SetVector(Wash, new Vector4(washSide, washStrength * night * optics * (vr ? .068f : .155f), .89f, 0f));
             reflection.SetPropertyBlock(block);
+        }
+
+        // The receiving car and emitting carriage can both have oversized collision hulls.
+        // Ignore only those endpoints, not other cars, stations, terrain or crossing gates.
+        private bool WindowVisible(Vector3 receiver, Vector3 source, Rigidbody carriage)
+        {
+            Vector3 delta = source - receiver;
+            float distance = delta.magnitude;
+            if (distance < .02f) return false;
+            int n = Physics.RaycastNonAlloc(receiver, delta / distance, glassHits, distance,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            if (n == glassHits.Length) return false;
+            for (int i = 0; i < n; i++)
+            {
+                Collider obstacle = glassHits[i].collider;
+                if (obstacle.attachedRigidbody == carriage ||
+                    (receiverCar && obstacle.transform.IsChildOf(receiverCar))) continue;
+                return false;
+            }
+            return true;
         }
 
         private void FindGlass()
@@ -438,6 +457,7 @@ namespace RacingProject.Effects
                 break;
             }
             if (!windshield) return;
+            receiverCar = car.transform;
             Mesh quad = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
             if (!quad) return;
             if (reflection) Destroy(reflection.gameObject);

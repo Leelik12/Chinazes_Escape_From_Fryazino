@@ -115,6 +115,8 @@ namespace RacingProject.Car
             int weather = WeatherController.Current;
             float dt = Time.deltaTime;
             float fill = weather == 2 ? stormFillTime : fillTime;
+            float exposure = weather > 0 ? 1f - RoadWeatherInk.CoverageAtGlass(windshield) : 0f;
+            float wettingRate = Mathf.Lerp(-1f / 20f, 1f / Mathf.Max(.025f, fill), exposure);
 
             // Ход дворников: полный цикл туда-обратно, в обычный дождь — с паузой
             bool running = weather > 0 || phase < 1f;
@@ -138,10 +140,10 @@ namespace RacingProject.Car
                 if (wipers[i] != null) Aim(wipers[i], angle);
                 // Щётка прошла середину своей половины — половина стёрта
                 float mid = RestAngle + sweep * 0.5f;
-                if ((lastAngle[i] - mid) * (angle - mid) < 0f) cover[i] = 0.05f;
+                if ((lastAngle[i] - mid) * (angle - mid) < 0f) cover[i] = Mathf.Min(cover[i], 0.05f);
                 lastAngle[i] = angle;
 
-                cover[i] = weather > 0 ? Mathf.Min(1f, cover[i] + dt / fill) : Mathf.Max(0f, cover[i] - dt / 20f);
+                cover[i] = Mathf.Clamp01(cover[i] + dt * wettingRate);
                 bool visible = cover[i] > 0.01f;
                 Color color = dropsMaterial.GetColor(BaseColorId);
                 color.a *= cover[i];

@@ -13,6 +13,8 @@ namespace RacingProject.Effects
         readonly Contact[] contacts = new Contact[Capacity];
         readonly RainShelter shelter = new RainShelter();
         internal float ShelterCoverage => shelter.Coverage;
+        internal static float CoverageAtGlass(Transform glass) =>
+            live && live.isActiveAndEnabled ? live.shelter.CoverageAtGlass(glass) : 0f;
         readonly Vector3[] vertices = new Vector3[4 * Capacity];
         readonly Color32[] colors = new Color32[4 * Capacity];
         Mesh mesh;

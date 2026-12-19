@@ -2,6 +2,8 @@
 using UnityEngine;
 using UnityEngine.Rendering;
 using RacingProject.Audio;
+using RacingProject.Network;
+using RacingProject.Props;
 
 namespace RacingProject.Effects
 {
@@ -46,8 +48,16 @@ namespace RacingProject.Effects
             public Renderer beam;
             public Vector3 restBase;
             public Vector3 restUp;
+            public Quaternion restRotation;
+            public Rigidbody body;
+            public ushort slot;
             public float level = 1f;
             public bool knocked;
+            public bool wasKinematic, passive;
+            public bool hasPublished, hasRemotePose, pendingTrip;
+            public float nextPublish;
+            public PropNetwork.StreetLampPose published, remote;
+            public Vector3 tripHead, tripForward;
         }
 
         private static readonly int ColorId = Shader.PropertyToID("_BaseColor");
@@ -60,6 +70,12 @@ namespace RacingProject.Effects
         private Mesh cone;
         private float nextSort;
         private static StreetLights local;
+        private Lamp[] bySlot;
+        private PropNetwork remoteNetwork;
+        private PropNetwork authority;
+
+        internal static StreetLights InScene(UnityEngine.SceneManagement.Scene scene) =>
+            local != null && local.gameObject.scene == scene ? local : null;
         private static readonly Color SkyTint = new Color(.48f,.64f,.83f);
         internal static Color ContactTint(Vector3 point)
         {
@@ -80,15 +96,13 @@ namespace RacingProject.Effects
             if(quad)Destroy(quad); if(cone)Destroy(cone);
         }
 
-        private void Start()
+        private void Awake()
         {
             local=this;
-            if (GetComponent<CityStreetResponse>() == null) gameObject.AddComponent<CityStreetResponse>();
-            block = new MaterialPropertyBlock();
-            quad = BuildQuad();
-            cone = Searchlight.BuildCone(beamLength, beamRadius, beamAlpha);
-            foreach (Transform root in lamps)
+            bySlot = new Lamp[lamps.Length];
+            for (int i = 0; i < lamps.Length; i++)
             {
+                Transform root = lamps[i];
                 if (root == null) continue;
                 Vector3 p = root.position;
                 // Детерминированный «случай» по позиции: одинаков у обоих игроков
@@ -98,13 +112,36 @@ namespace RacingProject.Effects
                     root = root,
                     restBase = root.position,
                     restUp = root.up,
+                    restRotation = root.rotation,
+                    body = root.GetComponent<Rigidbody>(),
+                    slot = (ushort)i,
                     seed = Hash(p.z * 0.517f - p.x * 0.913f) * 100f,
                     state = h < brokenShare ? State.Broken : h < brokenShare + flickerShare ? State.Flicker : State.On,
                     color = Hash(p.x * 2.17f + p.z * 0.29f) < mercuryShare ? mercury : sodium,
                 };
-                if (lamp.state != State.Broken) CreateVisuals(lamp);
+                lamp.wasKinematic = lamp.body != null && lamp.body.isKinematic;
+                bySlot[i] = lamp;
                 all.Add(lamp);
+                SetPassive(lamp, !LocalPlayerRole.SimulatesPhysics);
             }
+        }
+
+        private void Start()
+        {
+            if (GetComponent<CityStreetResponse>() == null) gameObject.AddComponent<CityStreetResponse>();
+            block = new MaterialPropertyBlock();
+            quad = BuildQuad();
+            cone = Searchlight.BuildCone(beamLength, beamRadius, beamAlpha);
+            foreach (Lamp lamp in all)
+                if (lamp.root != null && lamp.state != State.Broken)
+                {
+                    CreateVisuals(lamp);
+                    if (lamp.knocked)
+                    {
+                        if (lamp.glow != null) lamp.glow.enabled = false;
+                        if (lamp.beam != null) lamp.beam.enabled = false;
+                    }
+                }
             for (int i = 0; i < Mathf.Clamp(maxLights, 0, 20); i++)
             {
                 var go = new GameObject("StreetLight " + i);
@@ -170,30 +207,162 @@ namespace RacingProject.Effects
             return mesh;
         }
 
+        private static void SetPassive(Lamp lamp, bool passive)
+        {
+            if (lamp.passive == passive) return;
+            lamp.passive = passive;
+            if (lamp.body != null)
+            {
+                lamp.body.isKinematic = passive || lamp.wasKinematic;
+                if (!lamp.body.isKinematic) lamp.body.Sleep();
+            }
+        }
+
+        internal void BindRemote(PropNetwork source)
+        {
+            if (source == null || !source.TracksStreetLamps || source.IsServer || bySlot == null ||
+                source.gameObject.scene != gameObject.scene || remoteNetwork == source) return;
+            remoteNetwork = source;
+            foreach (Lamp lamp in all)
+            {
+                SetPassive(lamp, true);
+                ResetRemote(lamp);
+            }
+            for (int i = 0; i < source.StreetLampPoseCount; i++)
+                ApplyRemote(source, source.GetStreetLampPose(i), true);
+        }
+
+        internal void UnbindRemote(PropNetwork source)
+        {
+            if (remoteNetwork != source) return;
+            remoteNetwork = null;
+            foreach (Lamp lamp in all) ResetRemote(lamp);
+        }
+
+        private static void SetPose(Lamp lamp, Vector3 position, Quaternion rotation)
+        {
+            if (lamp.body != null)
+            {
+                lamp.body.position = position;
+                lamp.body.rotation = rotation;
+            }
+            lamp.root.SetPositionAndRotation(position, rotation);
+        }
+
+        private static void ResetRemote(Lamp lamp)
+        {
+            lamp.knocked = lamp.hasRemotePose = lamp.pendingTrip = false;
+            if (lamp.root != null) SetPose(lamp, lamp.restBase, lamp.restRotation);
+        }
+
+        internal void ApplyRemote(PropNetwork source, PropNetwork.StreetLampPose pose, bool snapshot)
+        {
+            if (source != remoteNetwork || pose.Slot >= bySlot.Length) return;
+            Lamp lamp = bySlot[pose.Slot];
+            if (lamp == null || lamp.root == null) return;
+            lamp.hasRemotePose = true;
+            lamp.remote = pose;
+            if (snapshot) SetPose(lamp, pose.Position, pose.Rotation);
+            if (!lamp.knocked && pose.Knocked && !snapshot && lamp.state != State.Broken)
+            {
+                lamp.pendingTrip = true;
+                lamp.tripHead = pose.Position + pose.Rotation * Vector3.Scale(headOffset, lamp.root.lossyScale);
+                lamp.tripForward = pose.Rotation * Vector3.forward;
+            }
+            lamp.knocked = pose.Knocked;
+            if (lamp.knocked) lamp.level = 0f;
+        }
+
+        private static void AnimateRemote(Lamp lamp, float alpha)
+        {
+            if (!lamp.hasRemotePose || alpha <= 0f) return;
+            var target = lamp.remote;
+            Vector3 p = lamp.root.position;
+            Quaternion r = lamp.root.rotation;
+            bool closePosition = (p-target.Position).sqrMagnitude <= .0001f;
+            bool closeRotation = Mathf.Abs(Quaternion.Dot(r,target.Rotation)) >= .999999f;
+            if (closePosition && closeRotation && p.Equals(target.Position) && r.Equals(target.Rotation)) return;
+            SetPose(lamp,
+                closePosition ? target.Position : Vector3.Lerp(p, target.Position, alpha),
+                closeRotation ? target.Rotation : Quaternion.Slerp(r, target.Rotation, alpha));
+        }
+
+        private void AdvanceLocal(Lamp lamp, float time)
+        {
+            Vector3 p = lamp.root.position;
+            Quaternion r = lamp.root.rotation;
+            bool tripped = !lamp.knocked && (Vector3.Dot(lamp.restUp, lamp.root.up) < .866f ||
+                (p-lamp.restBase).sqrMagnitude > 1.56f);
+            if (tripped)
+            {
+                lamp.knocked = true;
+                if (lamp.state != State.Broken)
+                {
+                    lamp.pendingTrip = true;
+                    lamp.tripHead = lamp.root.TransformPoint(headOffset);
+                    lamp.tripForward = lamp.root.forward;
+                }
+            }
+            if (authority == null) return;
+            var last = lamp.published;
+            bool settled = lamp.body == null || lamp.body.isKinematic || lamp.body.IsSleeping();
+            bool moved = (p-(lamp.hasPublished ? last.Position : lamp.restBase)).sqrMagnitude > .0009f ||
+                Mathf.Abs(Quaternion.Dot(r, lamp.hasPublished ? last.Rotation : lamp.restRotation)) < .99998f;
+            bool tripChanged = lamp.knocked && (!lamp.hasPublished || !last.Knocked);
+            bool justSettled = settled && lamp.hasPublished && !last.Settled;
+            if (!tripChanged && !justSettled && (!moved || time < lamp.nextPublish)) return;
+            var next = new PropNetwork.StreetLampPose(lamp.slot, p, r, lamp.knocked, settled);
+            authority.PublishStreetLampPose(next);
+            lamp.published = next;
+            lamp.hasPublished = true;
+            lamp.nextPublish = time + .075f;
+        }
+
+        private void PlayKnockFeedback(Lamp lamp, Vector3 eye, bool vr)
+        {
+            if (!lamp.pendingTrip) return;
+            lamp.pendingTrip = false;
+            Vector3 head = lamp.tripHead;
+            CityStreetResponse.Glint(head, Vector3.up + lamp.tripForward * .3f, 1.05f, true);
+            if (sparks != null && (head-eye).sqrMagnitude < 58f*58f)
+            {
+                sparks.transform.position = head;
+                sparks.Emit(vr ? 12 : 22);
+            }
+            if ((head-eye).sqrMagnitude < 72f*72f)
+                SoundLibrary.Play(SoundLibrary.Sfx.Glass, head, .8f);
+        }
+
         private void Update()
         {
             float time = Time.time;
             Vector3 eye=ActiveListener.Position; bool vr=RacingProject.Management.ViewModeService.IsVR;
             int lightBudget=vr?10:20;
+            var network = PropNetwork.Instance;
+            if (network != null && (network.gameObject.scene != gameObject.scene || !network.TracksStreetLamps))
+                network = null;
+            bool client = !LocalPlayerRole.SimulatesPhysics;
+            if (client && network != null) BindRemote(network);
+            else if (!ReferenceEquals(remoteNetwork, null)) UnbindRemote(remoteNetwork);
+            var publisher = !client && network != null && network.IsServer ? network : null;
+            if (authority != publisher)
+            {
+                authority = publisher;
+                foreach (Lamp lamp in all)
+                {
+                    lamp.hasPublished = false;
+                    lamp.nextPublish = 0f;
+                }
+            }
+            float alpha = client ? 1f-Mathf.Exp(-16f*Time.deltaTime) : 0f;
             foreach (Lamp lamp in all)
             {
-                if (lamp.root == null || lamp.state == State.Broken) continue;
-                // Read the resolved pose of this pole; never brown out other fixtures on the block.
-                if (!lamp.knocked && (Vector3.Dot(lamp.restUp, lamp.root.up) < .866f ||
-                    (lamp.root.position - lamp.restBase).sqrMagnitude > 1.56f))
-                {
-                    lamp.knocked = true;
-                    lamp.level = 0f;
-                    Vector3 head = lamp.root.TransformPoint(headOffset);
-                    CityStreetResponse.Glint(head, Vector3.up + lamp.root.forward * .3f, 1.05f, true);
-                    if (sparks != null)
-                    {
-                        sparks.transform.position = head;
-                        if ((head - eye).sqrMagnitude < 58f * 58f) sparks.Emit(vr ? 12 : 22);
-                    }
-                    if ((head - eye).sqrMagnitude < 72f * 72f)
-                        SoundLibrary.Play(SoundLibrary.Sfx.Glass, head, 0.8f);
-                }
+                if (lamp.root == null) continue;
+                SetPassive(lamp, client);
+                if (client) AnimateRemote(lamp, alpha);
+                else AdvanceLocal(lamp, time);
+                PlayKnockFeedback(lamp, eye, vr);
+                if (lamp.state == State.Broken) continue;
                 lamp.level = lamp.knocked ? 0f : lamp.state == State.Flicker ? Flicker(time, lamp.seed) : 1f;
                 SetVisual(lamp, (lamp.root.position-eye).sqrMagnitude, vr);
             }

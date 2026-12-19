@@ -177,15 +177,18 @@ namespace RacingProject.Car
             if (physicsOwner) MeasureSlip();
             roadArt.BeginFrame(dt);
 
-            int road = 0, gravel = 0, grass = 0, counted = 0;
+            int road = 0, gravel = 0, grass = 0, counted = 0, suspensionContacts = 0;
             float speedSum = 0f, slipMax = 0f;
             for (int i = 0; i < wheels.Length; i++)
             {
                 if (wheels[i] == null) continue;
                 shown[i] = Mathf.MoveTowards(shown[i], slip[i] / 255f, Time.deltaTime * 4f);
                 float amount = shown[i];
-                bool grounded = Physics.Raycast(wheels[i].transform.position, -transform.up, out RaycastHit ground,
-                    wheels[i].radius * transform.lossyScale.y + wheels[i].suspensionDistance * transform.lossyScale.y + 0.3f,
+                var wheel = wheels[i];
+                float scale = Mathf.Abs(wheel.transform.lossyScale.y);
+                float suspensionReach = (wheel.radius + wheel.suspensionDistance) * scale;
+                bool grounded = Physics.Raycast(wheel.transform.TransformPoint(wheel.center), -wheel.transform.up, out RaycastHit ground,
+                    suspensionReach + 0.3f,
                     groundMask, QueryTriggerInteraction.Ignore) && !ground.collider.transform.IsChildOf(transform);
                 // Скорость колеса по его перемещению: одинаково у хоста и у напарника
                 Vector3 position = wheels[i].transform.position;
@@ -206,8 +209,11 @@ namespace RacingProject.Car
                 else if (surface == Surface.Grass) grass++;
                 // The old longer ray is useful for audio but does not mean a tyre is on the surface.
                 // Reuse the host's measured WheelHit; clients use the actual suspension envelope.
-                float reach = (wheels[i].radius + wheels[i].suspensionDistance + .075f) * Mathf.Abs(transform.lossyScale.y);
-                bool touching = grounded && (physicsOwner ? visualSupports[i] : ground.distance <= reach);
+                bool touching = grounded && (physicsOwner ? visualSupports[i] : ground.distance <= suspensionReach + .075f * scale);
+                // The long surface probe is not a landing. Trust the WheelCollider on the simulator;
+                // the interpolated passenger uses full tyre reach plus just 1 cm of contact tolerance.
+                if (physicsOwner ? visualSupports[i] : grounded && ground.distance <= suspensionReach + .01f)
+                    suspensionContacts++;
                 float film = roadArt.Sample(i, surface, touching, ground, travel, speed, dt, skidWidth, out float settle);
                 bool skidding = touching && film < WheelRoadArt.WetThreshold && surface == Surface.Asphalt &&
                     amount >= (skids[i] != null ? skidStart * 0.5f : skidStart);
@@ -225,7 +231,7 @@ namespace RacingProject.Car
                 wheelSpeed = speedSum / counted;
             }
             maxSlip = slipMax;
-            UpdateSuspension(road + gravel + grass);
+            UpdateSuspension(suspensionContacts);
             UpdateAudio();
         }
 
@@ -372,6 +378,8 @@ namespace RacingProject.Car
         private void OnDisable()
         {
             havePreviousWheelPositions = false;
+            hasTouchedGround = false;
+            airborneTime = fallingSpeed = 0f;
             if (roadArt != null) roadArt.enabled = false;
         }
 

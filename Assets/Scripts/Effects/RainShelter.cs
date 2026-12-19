@@ -1,4 +1,7 @@
 using System.Collections.Generic;
+using RacingProject.Enemy;
+using RacingProject.Management;
+using RacingProject.Network;
 using UnityEngine;
 
 namespace RacingProject.Effects
@@ -25,26 +28,47 @@ namespace RacingProject.Effects
         private Vector3 flowInBox;
         private float nextProbe;
         private float coverage;
-        private Vector3 lastEye;
+        private Vector3 lastSample;
+        private Transform cachedCar, windshield, sampledGlass;
 
         public float Coverage => coverage;
+
+        internal float CoverageAtGlass(Transform glass) => glass && glass == sampledGlass ? coverage : 0f;
+
+        // Chase cameras can be several metres behind the Tahoe, on the opposite side of
+        // a canopy edge. Weather on the car belongs to the car, not to the listener.
+        private Transform SampleAnchor(Transform eye)
+        {
+            sampledGlass = null;
+            if (LocalPlayerRole.Current == PlayerRole.None || DeathReplay.Active) return eye;
+            Transform car = PlayerCarTarget.Find();
+            if (!car) return eye;
+            if (car != cachedCar)
+            {
+                cachedCar = car;
+                windshield = car.Find("Windshield");
+            }
+            sampledGlass = windshield;
+            return windshield ? windshield : car;
+        }
 
         public void Update(Transform eye, bool outside, int weather, float dt, Vector3 wind, Material droplets)
         {
             if (!outside || !eye || weather < 1)
             {
                 roof = null;
+                sampledGlass = null;
                 nextProbe = 0f;
                 coverage = 0f;
                 if (droplets) droplets.SetVector(RoofFlow, Vector4.zero);
                 return;
             }
 
-            Vector3 p = eye.position;
-            if (Time.time >= nextProbe || (p - lastEye).sqrMagnitude > 100f)
+            Vector3 p = SampleAnchor(eye).position;
+            if (Time.time >= nextProbe || (p - lastSample).sqrMagnitude > 100f)
             {
-                if ((p - lastEye).sqrMagnitude > 55f * 55f) coverage = 0f;
-                lastEye = p;
+                if ((p - lastSample).sqrMagnitude > 55f * 55f) coverage = 0f;
+                lastSample = p;
                 nextProbe = Time.time + .12f;
                 if (!indexedVisuals) IndexVisualRoofs();
                 Mask mask = FindRoof(p);
@@ -65,8 +89,11 @@ namespace RacingProject.Effects
                 if (flowInBox.y > .001f)
                 {
                     Vector3 local = worldToBox.MultiplyPoint3x4(p);
-                    float sideFalloff = Mathf.Clamp01((1.12f - Mathf.Max(Mathf.Abs(local.x), Mathf.Abs(local.z))) * 3f);
-                    if (local.y < -.8f) coverGoal = sideFalloff;
+                    if (local.y < -1f)
+                    {
+                        Vector3 strike = local + flowInBox * ((-1f - local.y) / flowInBox.y);
+                        coverGoal = Mathf.Clamp01((1f - Mathf.Max(Mathf.Abs(strike.x), Mathf.Abs(strike.z))) * 6f);
+                    }
                     if (droplets) droplets.SetVector(RoofFlow, new Vector4(flowInBox.x, flowInBox.y, flowInBox.z, 1f));
                 }
                 else if (droplets) droplets.SetVector(RoofFlow, Vector4.zero);

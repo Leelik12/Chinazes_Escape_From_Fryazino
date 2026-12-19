@@ -141,7 +141,7 @@ namespace RacingProject.Management
             // Риги включаются в полной темноте; меню и бункер прячутся, затемнение снимается уже в машине
             ScreenFader.FadeTo(1f, 0.01f);
             done?.Invoke();
-            ScreenFader.FadeTo(0f, fadeIn);
+            ScreenFader.RevealAfterDesktopHandoff(fadeIn);
         }
 
         private static void Pose(Part part, float k)

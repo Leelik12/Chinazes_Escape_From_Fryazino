@@ -22,6 +22,7 @@ namespace RacingProject.Effects
         [SerializeField] private Material[] wetMaterials = new Material[0];
         [SerializeField, Range(0f, 1f)] private float wetSmoothness = 0.82f;
         [SerializeField, Range(0f, 1f)] private float wetDarken = 0.62f;
+        [SerializeField] private WetSurfaceOverride[] wetSurfaceOverrides = new WetSurfaceOverride[0];
 
         [Header("Звук")]
         [SerializeField] private AudioClip rainClip;
@@ -43,12 +44,22 @@ namespace RacingProject.Effects
         private static readonly int BumpScaleId = Shader.PropertyToID("_BumpScale");
         private static readonly int ChannelId = Shader.PropertyToID("_SmoothnessTextureChannel");
 
+        [System.Serializable]
+        private struct WetSurfaceOverride
+        {
+            public Renderer renderer;
+            [Min(0)] public int materialSlot;
+            [Range(0f, 1f)] public float smoothness;
+            [Range(0f, 1f)] public float normalRetention;
+        }
+
         private class WetMaterial
         {
             public Material clone;
             public float smoothness;
             public Color color;
             public float bump;
+            public float wetSmoothness, wetNormalRetention;
             public bool albedoSmoothness;
         }
 
@@ -81,6 +92,7 @@ namespace RacingProject.Effects
         private float nextWindSample;
         private bool haveEye;
         private readonly List<Renderer> changedRenderers = new List<Renderer>();
+        private readonly List<Material> wetSlots = new List<Material>(8);
         private readonly Dictionary<Material, Material> originals = new Dictionary<Material, Material>();
 
         private void Awake()
@@ -128,34 +140,50 @@ namespace RacingProject.Effects
             foreach (Material source in wetMaterials)
             {
                 if (source == null || map.ContainsKey(source)) continue;
-                var clone = new Material(source) { name = source.name + " (Wet)" };
-                map[source] = clone;
-                originals[clone] = source;
-                wet.Add(new WetMaterial
-                {
-                    clone = clone,
-                    smoothness = source.GetFloat(SmoothnessId),
-                    color = source.GetColor(BaseColorId),
-                    bump = source.HasProperty(BumpScaleId) ? source.GetFloat(BumpScaleId) : 1f,
-                    albedoSmoothness = source.IsKeywordEnabled("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A"),
-                });
-                // Глянец воды задаётся числом, а не альфой текстуры (в ней — сухая шероховатость асфальта)
-                clone.DisableKeyword("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A");
-                clone.SetFloat(ChannelId, 0f);
+                map[source] = MakeWetClone(source, wetSmoothness, .55f);
             }
             foreach (Renderer renderer in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
             {
-                Material[] materials = renderer.sharedMaterials;
+                wetSlots.Clear();
+                renderer.GetSharedMaterials(wetSlots);
                 bool changed = false;
-                for (int i = 0; i < materials.Length; i++)
-                    if (materials[i] != null && map.TryGetValue(materials[i], out Material clone))
+                for (int i = 0; i < wetSlots.Count; i++)
+                    if (wetSlots[i] != null && map.TryGetValue(wetSlots[i], out Material clone))
                     {
-                        materials[i] = clone;
+                        // Tight parking slabs need a rougher wet response than the main
+                        // approach. A slot-specific clone leaves all other users untouched.
+                        foreach (var surface in wetSurfaceOverrides)
+                        {
+                            if (surface.renderer != renderer || surface.materialSlot != i) continue;
+                            clone = MakeWetClone(wetSlots[i], surface.smoothness, surface.normalRetention);
+                            break;
+                        }
+                        wetSlots[i] = clone;
                         changed = true;
                     }
-                if (changed) { renderer.sharedMaterials = materials; changedRenderers.Add(renderer); }
+                if (changed) { renderer.SetSharedMaterials(wetSlots); changedRenderers.Add(renderer); }
             }
+            wetSlots.Clear();
             wetBound = true;
+        }
+
+        private Material MakeWetClone(Material source, float wetTarget, float wetNormalRetention)
+        {
+            var clone = new Material(source) { name = source.name + " (Wet)" };
+            originals[clone] = source;
+            wet.Add(new WetMaterial
+            {
+                clone = clone,
+                smoothness = source.GetFloat(SmoothnessId),
+                color = source.GetColor(BaseColorId),
+                bump = source.HasProperty(BumpScaleId) ? source.GetFloat(BumpScaleId) : 1f,
+                wetSmoothness = wetTarget,
+                wetNormalRetention = wetNormalRetention,
+                albedoSmoothness = source.IsKeywordEnabled("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A"),
+            });
+            clone.DisableKeyword("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A");
+            clone.SetFloat(ChannelId, 0f);
+            return clone;
         }
 
         private void Update()
@@ -256,9 +284,9 @@ namespace RacingProject.Effects
             foreach (WetMaterial material in wet)
             {
                 float dry = material.albedoSmoothness ? 0.25f : material.smoothness;
-                material.clone.SetFloat(SmoothnessId, Mathf.Lerp(dry, Mathf.Max(dry, wetSmoothness), wetness));
+                material.clone.SetFloat(SmoothnessId, Mathf.Lerp(dry, Mathf.Max(dry, material.wetSmoothness), wetness));
                 material.clone.SetColor(BaseColorId, Color.Lerp(material.color, material.color * wetDarken, wetness));
-                material.clone.SetFloat(BumpScaleId, material.bump * Mathf.Lerp(1f, 0.55f, wetness));
+                material.clone.SetFloat(BumpScaleId, material.bump * Mathf.Lerp(1f, material.wetNormalRetention, wetness));
                 // Без дождя глянец снова из текстуры, как у ассета
                 if (wetness <= 0f && material.albedoSmoothness)
                 {
@@ -340,13 +368,15 @@ namespace RacingProject.Effects
             foreach (Renderer r in changedRenderers)
             {
                 if (!r) continue;
-                var slots = r.sharedMaterials;
+                wetSlots.Clear();
+                r.GetSharedMaterials(wetSlots);
                 bool changed = false;
-                for (int i=0;i<slots.Length;i++)
-                    if (slots[i] && originals.TryGetValue(slots[i],out Material source))
-                    {slots[i]=source;changed=true;}
-                if (changed) r.sharedMaterials=slots;
+                for (int i=0;i<wetSlots.Count;i++)
+                    if (wetSlots[i] && originals.TryGetValue(wetSlots[i],out Material source))
+                    {wetSlots[i]=source;changed=true;}
+                if (changed) r.SetSharedMaterials(wetSlots);
             }
+            wetSlots.Clear();
             foreach (WetMaterial material in wet)
                 if (material.clone != null) Destroy(material.clone);
             if(ink) Destroy(ink);

@@ -27,6 +27,7 @@ System.Func<string, UnityEngine.Audio.AudioMixerGroup> mixer = name => {
     return m.FindMatchingGroups("Master")[0];
 };
 var carMix = mixer("CarMixer");
+var motorMix = carMix.audioMixer.FindMatchingGroups("Master/Vehicle/Engine")[0];
 var ambientMix = mixer("AmbientMixer");
 System.Func<Transform, string, Transform> child = (parent, name) => {
     var t = parent.Find(name);
@@ -91,8 +92,8 @@ var specs = new object[][] {
     new object[] { RacingProject.Audio.SoundLibrary.Sfx.ImpactLight, variants("Impact_Light"), 0.8f, 4f, 80f, 0.08f, 4, 0.04f, carMix },
     new object[] { RacingProject.Audio.SoundLibrary.Sfx.Glass, variants("Glass_Break"), 0.9f, 4f, 90f, 0.05f, 3, 0.05f, carMix },
     new object[] { RacingProject.Audio.SoundLibrary.Sfx.DebrisClatter, variants("Debris_Clatter"), 0.7f, 3f, 60f, 0.1f, 6, 0.03f, carMix },
-    new object[] { RacingProject.Audio.SoundLibrary.Sfx.Backfire, variants("Backfire"), 0.9f, 5f, 120f, 0.08f, 3, 0.05f, carMix },
-    new object[] { RacingProject.Audio.SoundLibrary.Sfx.GearShift, variants("GearShift"), 0.6f, 2f, 30f, 0.05f, 2, 0.1f, carMix },
+    new object[] { RacingProject.Audio.SoundLibrary.Sfx.Backfire, variants("Backfire"), 0.9f, 5f, 120f, 0.08f, 3, 0.05f, motorMix },
+    new object[] { RacingProject.Audio.SoundLibrary.Sfx.GearShift, variants("GearShift"), 0.6f, 2f, 30f, 0.05f, 2, 0.1f, motorMix },
     new object[] { RacingProject.Audio.SoundLibrary.Sfx.BulletWhizz, variants("Bullet_Whizz"), 0.8f, 2f, 30f, 0.1f, 4, 0.04f, carMix },
     new object[] { RacingProject.Audio.SoundLibrary.Sfx.HitMetal, variants("Hit_Metal"), 0.7f, 3f, 70f, 0.1f, 8, 0.015f, carMix },
     new object[] { RacingProject.Audio.SoundLibrary.Sfx.HitConcrete, variants("Hit_Concrete"), 0.55f, 3f, 60f, 0.1f, 8, 0.015f, carMix },
@@ -141,7 +142,7 @@ var rpms = eso.FindProperty("layerRpm");
 var rpmValues = new[] { 820f, 1900f, 3400f, 5400f };
 rpms.arraySize = rpmValues.Length;
 for (int i = 0; i < rpmValues.Length; i++) rpms.GetArrayElementAtIndex(i).floatValue = rpmValues[i];
-eso.FindProperty("output").objectReferenceValue = carMix;
+eso.FindProperty("output").objectReferenceValue = motorMix;
 eso.FindProperty("spatialBlend").floatValue = 0.2f;
 eso.FindProperty("exhaust").objectReferenceValue = exhaust;
 eso.ApplyModifiedPropertiesWithoutUndo();

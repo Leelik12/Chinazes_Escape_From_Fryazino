@@ -30,7 +30,8 @@ namespace RacingProject.Props
 
         public void PushFromBullet(Vector3 point, Vector3 direction)
         {
-            body.AddForceAtPosition(direction.normalized * bulletImpulse, point, ForceMode.Impulse);
+            if (!body.isKinematic)
+                body.AddForceAtPosition(direction.normalized * bulletImpulse, point, ForceMode.Impulse);
         }
 
         // Толчок от выстрела по этому лучу, если пуля попала в незакреплённый предмет

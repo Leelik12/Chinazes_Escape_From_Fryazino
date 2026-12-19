@@ -1225,6 +1225,11 @@ MonoBehaviour:
   - {fileID: 2100000, guid: 7e91736302a90374faaa6ebab521608e, type: 2}
   wetSmoothness: 0.72
   wetDarken: 0.77
+  wetSurfaceOverrides:
+  - renderer: {fileID: 1624644698}
+    materialSlot: 1
+    smoothness: 0.38
+    normalRetention: 0.88
   rainClip: {fileID: 8300000, guid: 4a3f7adb9e84fa44db0dc1fa2ba9944c, type: 3}
   roofClip: {fileID: 8300000, guid: 4a5c632fd0b0ea642adcd35d3466bed0, type: 3}
   output: {fileID: 24300012, guid: 1b9abe345a59ad0488bbca637260a0f9, type: 2}
@@ -335723,7 +335728,7 @@ MonoBehaviour:
     pitchJitter: 0.08
     maxVoices: 3
     minInterval: 0.05
-    output: {fileID: 24300012, guid: c3c175d8752a37c4093a02ffe181acd5, type: 2}
+    output: {fileID: 24300062, guid: c3c175d8752a37c4093a02ffe181acd5, type: 2}
   - kind: 5
     clips:
     - {fileID: 8300000, guid: 35c8cff0b8cf1b24b8ad030c22a59ccd, type: 3}
@@ -335734,7 +335739,7 @@ MonoBehaviour:
     pitchJitter: 0.05
     maxVoices: 2
     minInterval: 0.1
-    output: {fileID: 24300012, guid: c3c175d8752a37c4093a02ffe181acd5, type: 2}
+    output: {fileID: 24300062, guid: c3c175d8752a37c4093a02ffe181acd5, type: 2}
   - kind: 6
     clips:
     - {fileID: 8300000, guid: 28930f4f7f3294f46b3bc980739c526f, type: 3}
@@ -618988,8 +618993,8 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: ccc9a7247615d544eb16fb3902f9eb3f, type: 2}
   - {fileID: 2100000, guid: 9406433bc38a1d6469df694598b9a35d, type: 2}
+  - {fileID: 2100000, guid: ccc9a7247615d544eb16fb3902f9eb3f, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -812795,7 +812800,7 @@ MonoBehaviour:
   - 1900
   - 3400
   - 5400
-  output: {fileID: 24300012, guid: c3c175d8752a37c4093a02ffe181acd5, type: 2}
+  output: {fileID: 24300062, guid: c3c175d8752a37c4093a02ffe181acd5, type: 2}
   volume: 0.75
   spatialBlend: 0.2
   idleRpm: 820

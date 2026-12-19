@@ -1,4 +1,5 @@
 ﻿using System.Collections;
+using Unity.Netcode.Transports.UTP;
 using System.Collections.Generic;
 using UnityEngine;
 using Unity.Netcode;
@@ -10,6 +11,43 @@ namespace RacingProject.Props
     // поэтому их можно звать по номеру в иерархии. Попадания засчитывает сервер, взрыв рассылается всем
     public class PropNetwork : NetworkBehaviour
     {
+        // Slot is the unfiltered index of a pole in the authored StreetLights array.
+        internal struct StreetLampPose : INetworkSerializable, System.IEquatable<StreetLampPose>
+        {
+            private const byte KnockedMask = 1, SettledMask = 2;
+            internal ushort Slot;
+            internal Vector3 Position;
+            internal Quaternion Rotation;
+            internal byte Flags;
+            internal bool Knocked => (Flags & KnockedMask) != 0;
+            internal bool Settled => (Flags & SettledMask) != 0;
+
+            internal StreetLampPose(ushort slot, Vector3 position, Quaternion rotation, bool knocked, bool settled)
+            {
+                Slot = slot;
+                Position = position;
+                Rotation = rotation;
+                Flags = (byte)((knocked ? KnockedMask : 0) | (settled ? SettledMask : 0));
+            }
+
+            public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+            {
+                serializer.SerializeValue(ref Slot);
+                serializer.SerializeValue(ref Position);
+                serializer.SerializeValue(ref Rotation);
+                serializer.SerializeValue(ref Flags);
+            }
+
+            public bool Equals(StreetLampPose other) => Slot == other.Slot && Flags == other.Flags &&
+                Position.Equals(other.Position) && Rotation.Equals(other.Rotation);
+        }
+
+        // Sparse persistent latest state; spawned clients receive current poses, not old impacts.
+        private NetworkList<StreetLampPose> streetLampPoses;
+        internal bool TracksStreetLamps => IsSpawned && NetworkManager != null &&
+            NetworkManager.NetworkConfig.NetworkTransport is UnityTransport;
+        internal int StreetLampPoseCount => streetLampPoses.Count;
+        internal StreetLampPose GetStreetLampPose(int i) => streetLampPoses[i];
         public static PropNetwork Instance { get; private set; }
         // Только сервер: взорвалась бочка или крупная цель (для рации и режиссёра)
         public static event System.Action<ExplosiveBarrel> ServerExploded;
@@ -26,6 +64,8 @@ namespace RacingProject.Props
         private void Awake()
         {
             Instance = this;
+            streetLampPoses = new NetworkList<StreetLampPose>(null,
+                NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
             // Порядок обхода иерархии одинаков у обоих игроков, поэтому номера совпадают
             var all = new List<ExplosiveBarrel>(GetComponentsInChildren<ExplosiveBarrel>(true));
             foreach (Transform root in extraRoots)
@@ -74,6 +114,49 @@ namespace RacingProject.Props
         {
             if (index >= 0 && index < breakables.Length)
                 breakables[index].Break(velocity, point);
+        }
+
+        public override void OnNetworkSpawn()
+        {
+            base.OnNetworkSpawn();
+            if (!TracksStreetLamps) return;
+            if (IsServer)
+            {
+                if (streetLampPoses.Count > 0) streetLampPoses.Clear();
+                return;
+            }
+            streetLampPoses.OnListChanged += OnStreetLampPoseChanged;
+            StreetLights.InScene(gameObject.scene)?.BindRemote(this);
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            streetLampPoses.OnListChanged -= OnStreetLampPoseChanged;
+            StreetLights.InScene(gameObject.scene)?.UnbindRemote(this);
+            base.OnNetworkDespawn();
+        }
+
+        internal void PublishStreetLampPose(StreetLampPose pose)
+        {
+            if (!IsServer || !TracksStreetLamps) return;
+            for (int i = 0; i < streetLampPoses.Count; i++)
+            {
+                var old = streetLampPoses[i];
+                if (old.Slot != pose.Slot) continue;
+                if (!old.Equals(pose)) streetLampPoses[i] = pose;
+                return;
+            }
+            streetLampPoses.Add(pose);
+        }
+
+        private void OnStreetLampPoseChanged(NetworkListEvent<StreetLampPose> change)
+        {
+            if (change.Type != NetworkListEvent<StreetLampPose>.EventType.Add &&
+                change.Type != NetworkListEvent<StreetLampPose>.EventType.Value) return;
+            var lights = StreetLights.InScene(gameObject.scene);
+            if (lights == null) return;
+            lights.BindRemote(this);
+            lights.ApplyRemote(this, change.Value, false);
         }
 
         public override void OnDestroy()

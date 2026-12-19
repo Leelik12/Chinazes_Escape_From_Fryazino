@@ -75,6 +75,10 @@ namespace RacingProject.Car
         private const float GlassHalfWidth = .465f, GlassHalfHeight = .435f;
         private readonly NetworkVariable<int> crackSeed = new NetworkVariable<int>();
 
+        // Integrate every frame on the server; quantize only the network updates.
+        private float serverHeat;
+        private const float HeatSyncStep = 0.005f;
+        private const float OverheatThreshold = 0.85f;
         private float nextPuncture;
         private int frontDamage;
         private bool overheatSaid;
@@ -104,7 +108,7 @@ namespace RacingProject.Car
         // Для руля G29 и приборов
         public float Heat01 => heat.Value;
         public bool RadiatorBroken => radiator.Value;
-        public bool Overheated => heat.Value > 0.85f;
+        public bool Overheated => heat.Value > OverheatThreshold;
         public int FlatCount { get; private set; }
         // Куда тянет спущенное колесо: −1 влево … 1 вправо
         public float FlatPull { get; private set; }
@@ -138,6 +142,7 @@ namespace RacingProject.Car
         {
             if (IsServer)
             {
+                serverHeat = heat.Value;
                 crackSeed.Value = Random.Range(1, int.MaxValue);
                 if (health != null) health.ServerHitWithContact += OnServerHit;
             }
@@ -252,6 +257,7 @@ namespace RacingProject.Car
 
             flatMask.Value = 0;
             radiator.Value = false;
+            serverHeat = 0f;
             heat.Value = 0f;
             headlightMask.Value = 0;
             if (hadCracks)
@@ -556,29 +562,30 @@ namespace RacingProject.Car
         // Пробитый радиатор: на газу мотор греется, без газа остывает; перегретый теряет мощность
         private void UpdateHeat()
         {
-            float value = heat.Value;
-            if (radiator.Value && !health.IsDead)
-            {
-                float throttle = controller != null ? Mathf.Abs(controller.Throttle) : 0f;
-                float target = 0.3f + 0.7f * throttle;
-                value = target > value ? Mathf.MoveTowards(value, target, heatUp * throttle * Time.deltaTime)
-                                       : Mathf.MoveTowards(value, target, coolDown * Time.deltaTime);
-            }
-            else value = Mathf.MoveTowards(value, 0f, coolDown * Time.deltaTime);
-            if (Mathf.Abs(value - heat.Value) > 0.005f || (value == 0f && heat.Value != 0f)) heat.Value = value;
+            bool runningHot = radiator.Value && (health == null || !health.IsDead);
+            float throttle = runningHot && controller != null ? Mathf.Clamp01(Mathf.Abs(controller.Throttle)) : 0f;
+            float target = runningHot ? 0.3f + 0.7f * throttle : 0f;
+            float rate = target > serverHeat ? heatUp * throttle : coolDown;
+            serverHeat = Mathf.MoveTowards(serverHeat, target, rate * Time.deltaTime);
+
+            float published = heat.Value;
+            // Deliver the end stops and warning transitions even if the remaining delta is tiny.
+            if (published != serverHeat && (Mathf.Abs(serverHeat - published) >= HeatSyncStep ||
+                serverHeat == 0f || serverHeat == 1f || (serverHeat > OverheatThreshold) != (published > OverheatThreshold)))
+                heat.Value = serverHeat;
 
             if (controller != null)
             {
                 float power = radiator.Value ? 0.9f : 1f;
-                if (heat.Value > 0.6f) power *= Mathf.Lerp(1f, overheatPower, Mathf.InverseLerp(0.6f, 1f, heat.Value));
+                if (serverHeat > 0.6f) power *= Mathf.Lerp(1f, overheatPower, Mathf.InverseLerp(0.6f, 1f, serverHeat));
                 controller.DamagePower = power;
             }
-            if (Overheated && !overheatSaid)
+            if (serverHeat > OverheatThreshold && !overheatSaid)
             {
                 overheatSaid = true;
                 if (radio != null) radio.SayCarEvent(RadioChatter.CarEvent.Overheat);
             }
-            else if (heat.Value < 0.5f) overheatSaid = false;
+            else if (serverHeat < 0.5f) overheatSaid = false;
         }
 
         private void UpdateSteam()
