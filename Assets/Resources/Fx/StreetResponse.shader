@@ -36,8 +36,8 @@ Shader "RacingProject/StreetResponse"
                 }
                 else
                 {
-                    float point=saturate(1-abs(q.x)), tail=saturate(1-abs(q.y));
-                    alpha=point*point*tail*tail;
+                    float edgeFalloff=saturate(1-abs(q.x)), tail=saturate(1-abs(q.y));
+                    alpha=edgeFalloff*edgeFalloff*tail*tail;
                     detail=1.36 + .42*tail;
                 }
                 half vis=1;
