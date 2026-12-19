@@ -70,17 +70,31 @@ namespace RacingProject.Car
         private readonly NetworkVariable<bool> radiator = new NetworkVariable<bool>();
         private readonly NetworkVariable<float> heat = new NetworkVariable<float>();
         private readonly NetworkVariable<byte> headlightMask = new NetworkVariable<byte>();
-        private readonly NetworkVariable<int> cracks = new NetworkVariable<int>();
+        private NetworkList<uint> crackSites;
+        private NetworkList<Vector4> scrapeMarks;
+        private const float GlassHalfWidth = .465f, GlassHalfHeight = .435f;
         private readonly NetworkVariable<int> crackSeed = new NetworkVariable<int>();
 
         private float nextPuncture;
         private int frontDamage;
         private bool overheatSaid;
+        private bool warnedCrewOverheat;
         private float[] baseRadius;
         private float[] baseForward;
         private ParticleSystem[] rimSparks;
         private AudioSource[] rimAudio;
-        private readonly List<GameObject> crackQuads = new List<GameObject>();
+        private readonly List<MeshFilter> crackQuads = new List<MeshFilter>(7);
+        private readonly RaycastHit[] rimTouches = new RaycastHit[8];
+        private CarDeformation bodywork;
+        private MeshFilter[] rimMeshes;
+        private Vector2[] rimDimensions;
+        private float[] rimNextSpark;
+        private bool[] rimTouched;
+        private bool steamStyled, steamWasActive;
+        private float steamCredit, nextScuff;
+        private uint fxRng = 0xb429ac81u;
+        internal int ScrapeMarkCount => scrapeMarks == null ? 0 : scrapeMarks.Count;
+        internal Vector4 GetScrapeMark(int index) => scrapeMarks[index];
         private MaterialPropertyBlock block;
         // Скорость машины по смещению: у второго игрока Rigidbody кинематический и своей скорости не знает
         private Vector3 lastPosition;
@@ -98,6 +112,16 @@ namespace RacingProject.Car
         private void Awake()
         {
             block = new MaterialPropertyBlock();
+            // The server replicates compact cosmetic state, so both seats and late joiners see the same scars.
+            crackSites = new NetworkList<uint>();
+            scrapeMarks = new NetworkList<Vector4>();
+            bodywork = GetComponent<CarDeformation>();
+            lastPosition = transform.position;
+            fxRng ^= unchecked((uint)GetInstanceID());
+            rimMeshes = new MeshFilter[wheels.Length];
+            rimDimensions = new Vector2[wheels.Length];
+            rimNextSpark = new float[wheels.Length];
+            rimTouched = new bool[wheels.Length];
             baseRadius = new float[wheels.Length];
             baseForward = new float[wheels.Length];
             rimSparks = new ParticleSystem[wheels.Length];
@@ -115,27 +139,30 @@ namespace RacingProject.Car
             if (IsServer)
             {
                 crackSeed.Value = Random.Range(1, int.MaxValue);
-                if (health != null) health.ServerHit += OnServerHit;
+                if (health != null) health.ServerHitWithContact += OnServerHit;
             }
             flatMask.OnValueChanged += OnFlatChanged;
             headlightMask.OnValueChanged += OnHeadlightsChanged;
-            cracks.OnValueChanged += OnCracksChanged;
+            crackSites.OnListChanged += OnCrackSitesChanged;
             ApplyFlats(flatMask.Value);
-            OnHeadlightsChanged(0, headlightMask.Value);
-            OnCracksChanged(0, cracks.Value);
+            ApplyHeadlights(0, headlightMask.Value, false);
+            RefreshGlass(false);
         }
 
         public override void OnNetworkDespawn()
         {
-            if (health != null) health.ServerHit -= OnServerHit;
+            if (health != null) health.ServerHitWithContact -= OnServerHit;
             flatMask.OnValueChanged -= OnFlatChanged;
             headlightMask.OnValueChanged -= OnHeadlightsChanged;
-            cracks.OnValueChanged -= OnCracksChanged;
+            crackSites.OnListChanged -= OnCrackSitesChanged;
+            ClearGlass();
+            nextScuff = 0f;
+            for (int i = 0; i < rimSparks.Length; ++i) StopRimEffects(i);
         }
 
         // ---------- сервер: решение по попаданию ----------
 
-        private void OnServerHit(int damage, Vector3 source)
+        private void OnServerHit(int damage, Vector3 source, Vector3? contact)
         {
             if (health.IsDead) return;
             bool heavy = damage >= heavyHit;
@@ -165,8 +192,8 @@ namespace RacingProject.Car
                     int lamp = NearestHeadlight(direction);
                     if (lamp >= 0) headlightMask.Value = (byte)(headlightMask.Value | (1 << lamp));
                 }
-                if (cracks.Value < maxCracks && (heavy || Random.value < bulletCrackChance))
-                    cracks.Value = Mathf.Min(maxCracks, cracks.Value + (heavy ? 2 : 1));
+                if (crackSites.Count < maxCracks && (heavy || Random.value < bulletCrackChance))
+                    AddGlassDamage(source, contact, heavy);
             }
             bool wrecked = health.MaxHealth > 0 && (float)health.CurrentHealth / health.MaxHealth < radiatorBelowHealth;
             if (!radiator.Value && (frontDamage >= frontDamageToBreak || wrecked))
@@ -206,15 +233,17 @@ namespace RacingProject.Car
         }
 
         // Ремкомплект: чинит всё; false — чинить было нечего
-        public bool Repair()
+        public bool Repair(bool healthWasRestored = false)
         {
             if (!IsServer) return false;
-            bool any = flatMask.Value != 0 || radiator.Value || headlightMask.Value != 0 || cracks.Value > 0 || heat.Value > 0.01f;
+            bool any = flatMask.Value != 0 || radiator.Value || headlightMask.Value != 0 || crackSites.Count > 0 || heat.Value > 0.01f;
+            // Pure paint damage must not by itself consume a gameplay pickup.
+            if (any || healthWasRestored) RestorePaint();
             flatMask.Value = 0;
             radiator.Value = false;
             heat.Value = 0f;
             headlightMask.Value = 0;
-            cracks.Value = 0;
+            if (crackSites.Count > 0) crackSites.Clear();
             crackSeed.Value = Random.Range(1, int.MaxValue);
             frontDamage = 0;
             overheatSaid = false;
@@ -272,7 +301,18 @@ namespace RacingProject.Car
         private void EnsureRimEffects(int i)
         {
             if (rimSparks[i] == null)
-                rimSparks[i] = EnemyWreck.MakeSparks(transform, sparkMaterial);
+            {
+                BindRim(i);
+                if (WakeBrush.Hot != null)
+                    rimSparks[i] = WakeBrush.NewManual(transform, "Rim contact filaments", WakeBrush.Hot, 1, 25, .92f, true);
+                else
+                {
+                    rimSparks[i] = EnemyWreck.MakeSparks(transform, sparkMaterial);
+                    var main = rimSparks[i].main; main.maxParticles = 25;
+                    var emission = rimSparks[i].emission; emission.enabled = false;
+                    var shape = rimSparks[i].shape; shape.enabled = false;
+                }
+            }
             if (rimAudio[i] == null && rimScrape != null)
             {
                 var source = wheels[i].gameObject.AddComponent<AudioSource>();
@@ -284,13 +324,17 @@ namespace RacingProject.Car
                 source.rolloffMode = AudioRolloffMode.Linear;
                 source.dopplerLevel = 0f;
                 source.volume = 0f;
-                source.Play();
+                source.playOnAwake = false;
+                source.priority = 144;
+                if (steamHiss != null) source.outputAudioMixerGroup = steamHiss.outputAudioMixerGroup;
                 rimAudio[i] = source;
             }
         }
 
         private void StopRimEffects(int i)
         {
+            rimTouched[i] = false;
+            rimNextSpark[i] = 0f;
             if (rimSparks[i] != null)
             {
                 Destroy(rimSparks[i].gameObject);
@@ -303,59 +347,195 @@ namespace RacingProject.Car
             }
         }
 
-        private void OnHeadlightsChanged(byte previous, byte current)
+        private void OnHeadlightsChanged(byte previous, byte current) => ApplyHeadlights(previous, current, true);
+
+        private void ApplyHeadlights(byte previous, byte current, bool fresh)
         {
             if (headlights == null) return;
             for (int i = 0; i < headlights.Count && i < 8; i++)
                 if ((current & (1 << i)) != 0 && (previous & (1 << i)) == 0)
                 {
-                    headlights.Break(i);
-                    SoundLibrary.Play(SoundLibrary.Sfx.Glass, transform.TransformPoint(headlights.LocalGlassPosition(i)), 0.6f);
+                    headlights.Break(i, fresh);
+                    if (fresh) SoundLibrary.Play(SoundLibrary.Sfx.Glass, transform.TransformPoint(headlights.LocalGlassPosition(i)), .6f);
                 }
         }
 
-        // Трещины: позиции из общего зерна, поэтому у обоих игроков одинаковые
-        private void OnCracksChanged(int previous, int current)
+        private void AddGlassDamage(Vector3 source, Vector3? contact, bool heavy)
+        {
+            if (windshield == null) return;
+            Vector3 localSource = windshield.InverseTransformPoint(source);
+            Vector3 site = contact.HasValue ? windshield.InverseTransformPoint(contact.Value) : localSource;
+
+            if (contact.HasValue)
+            {
+                // Some car colliders sit just in front of the glazing. Preserve the actual ray XY
+                // where it reaches the authored pane; never project a hood hit into the middle of the glass.
+                Vector3 ray = site - localSource;
+                if (Mathf.Abs(ray.z) > .0001f)
+                {
+                    float t = -localSource.z / ray.z;
+                    float overhang = Mathf.Max(0f, t - 1f) * Vector3.Distance(source, contact.Value);
+                    if (t >= 0f && overhang <= .68f)
+                        site = localSource + ray * t;
+                }
+                if (!heavy && (Mathf.Abs(site.x) > GlassHalfWidth + .025f ||
+                    Mathf.Abs(site.y) > GlassHalfHeight + .025f || Mathf.Abs(site.z) > .19f))
+                    return;
+            }
+            else
+            {
+                Vector3 relative = transform.InverseTransformPoint(source);
+                if (Mathf.Abs(relative.z) > 3.5f || Mathf.Abs(relative.x) > 1.8f || Mathf.Abs(site.z) > .60f)
+                {
+                    // Shock with no traced pane contact: stress starts at the appropriate seal edge.
+                    // This includes front bumper/hood accidents; use their side, not a random screen position.
+                    Vector3 center = windshield.InverseTransformPoint(transform.position);
+                    Vector3 bearing = site - center;
+                    float x = Mathf.Clamp(bearing.x / Mathf.Max(1f, Mathf.Abs(bearing.z)), -.40f, .40f);
+                    float y = Mathf.Sign(bearing.y) * (GlassHalfHeight - .07f);
+                    if (Mathf.Abs(bearing.x) > 1.28f * Mathf.Abs(bearing.y))
+                    {
+                        x = Mathf.Sign(bearing.x) * (GlassHalfWidth - .06f);
+                        y = Mathf.Clamp(bearing.y / Mathf.Max(1f, Mathf.Abs(bearing.z)), -.35f, .35f);
+                    }
+                    site = new Vector3(x, y, 0f);
+                }
+            }
+
+            var p = new Vector2(Mathf.Clamp(site.x, -GlassHalfWidth + .025f, GlassHalfWidth - .025f),
+                Mathf.Clamp(site.y, -GlassHalfHeight + .025f, GlassHalfHeight - .025f));
+            // A heavy hit can fork immediately beside its chip, not make a unrelated spiderweb across the glass.
+            int add = Mathf.Min(heavy ? 2 : 1, maxCracks - crackSites.Count);
+            for (int i = 0; i < add; ++i)
+            {
+                Vector2 q = p;
+                if (i > 0) q += new Vector2(p.x > 0f ? -.088f : .088f, p.y > 0f ? -.060f : .060f);
+                uint x = (uint)Mathf.RoundToInt(Mathf.InverseLerp(-.5f,.5f,q.x)*8191f);
+                uint y = (uint)Mathf.RoundToInt(Mathf.InverseLerp(-.5f,.5f,q.y)*8191f);
+                uint stamp = (uint)unchecked(crackSeed.Value + crackSites.Count * 17) & 63u;
+                crackSites.Add((stamp << 26) | (y << 13) | x);
+            }
+        }
+
+        private void OnCrackSitesChanged(NetworkListEvent<uint> change) =>
+            RefreshGlass(change.Type == NetworkListEvent<uint>.EventType.Add && change.Index == crackSites.Count - 1);
+
+        public override void OnDestroy()
+        {
+            ClearGlass();
+            base.OnDestroy();
+        }
+
+        private void ClearGlass()
+        {
+            foreach (MeshFilter filter in crackQuads)
+                if (filter != null)
+                {
+                    filter.gameObject.SetActive(false);
+                    if (filter.sharedMesh != null) Destroy(filter.sharedMesh);
+                    Destroy(filter.gameObject);
+                }
+            crackQuads.Clear();
+        }
+
+        private void RefreshGlass(bool audible)
         {
             if (windshield == null || crackMaterial == null) return;
-            if (current < crackQuads.Count)
-            {
-                foreach (GameObject quad in crackQuads) Destroy(quad);
-                crackQuads.Clear();
-            }
-            Mesh quadMesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
+            int current = crackSites.Count;
+            if (current < crackQuads.Count) ClearGlass();
             for (int i = crackQuads.Count; i < current; i++)
             {
-                var random = new System.Random(crackSeed.Value + i * 7919);
-                var go = new GameObject("Crack " + i, typeof(MeshFilter), typeof(MeshRenderer));
+                uint packed = crackSites[i];
+                float x = (packed & 8191u) / 8191f - .5f;
+                float y = ((packed >> 13) & 8191u) / 8191f - .5f;
+                var random = new System.Random(unchecked((int)packed ^ i * 7919));
+                float size = Mathf.Lerp(.31f, .48f, (float)random.NextDouble());
+                var scale = windshield.lossyScale;
+                float halfX = size * .5f / Mathf.Max(.01f, Mathf.Abs(scale.x));
+                float halfY = size * .5f / Mathf.Max(.01f, Mathf.Abs(scale.y));
+                // Clip to the actual authored pane instead of showing the edge of a floating quad.
+                float l = Mathf.Max(-GlassHalfWidth, x - halfX), r = Mathf.Min(GlassHalfWidth, x + halfX);
+                float b = Mathf.Max(-GlassHalfHeight, y - halfY), t = Mathf.Min(GlassHalfHeight, y + halfY);
+                var mesh = new Mesh { name = "Clipped fracture " + i, hideFlags = HideFlags.DontSave };
+                const float surfaceOffset = .012f;
+                mesh.vertices = new[] { new Vector3(l,b,surfaceOffset), new Vector3(r,b,surfaceOffset),
+                    new Vector3(r,t,surfaceOffset), new Vector3(l,t,surfaceOffset) };
+                mesh.triangles = new[] { 0,1,2, 0,2,3 };
+                mesh.normals = new[] { Vector3.forward, Vector3.forward, Vector3.forward, Vector3.forward };
+                mesh.RecalculateBounds();
+                var flip = random.Next(2) == 1;
+                float u0 = Mathf.InverseLerp(x-halfX,x+halfX,l), u1 = Mathf.InverseLerp(x-halfX,x+halfX,r);
+                if (flip) { u0 = 1f-u0; u1 = 1f-u1; }
+                float v0 = Mathf.InverseLerp(y-halfY,y+halfY,b), v1 = Mathf.InverseLerp(y-halfY,y+halfY,t);
+                mesh.uv = new[] { new Vector2(u0,v0), new Vector2(u1,v0), new Vector2(u1,v1), new Vector2(u0,v1) };
+                var go = new GameObject("Windshield fracture " + i, typeof(MeshFilter), typeof(MeshRenderer));
+                go.layer = windshield.gameObject.layer;
                 go.transform.SetParent(windshield, false);
-                float x = ((float)random.NextDouble() - 0.5f) * 0.8f;
-                float y = ((float)random.NextDouble() - 0.5f) * 0.75f;
-                go.transform.localPosition = new Vector3(x, y, 0.01f);
-                go.transform.localRotation = Quaternion.Euler(0f, 180f, (float)random.NextDouble() * 360f);
-                float size = Mathf.Lerp(0.28f, 0.5f, (float)random.NextDouble());
-                Vector3 scale = windshield.lossyScale;
-                go.transform.localScale = new Vector3(size / Mathf.Max(0.01f, scale.x), size / Mathf.Max(0.01f, scale.y), 1f);
-                go.GetComponent<MeshFilter>().sharedMesh = quadMesh;
+                var filter = go.GetComponent<MeshFilter>();
+                filter.sharedMesh = mesh;
                 var renderer = go.GetComponent<MeshRenderer>();
                 renderer.sharedMaterial = crackMaterial;
                 renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
                 int cell = random.Next(4);
-                block.SetVector(BaseMapSt, new Vector4(0.5f, 0.5f, (cell % 2) * 0.5f, (cell / 2) * 0.5f));
+                block.SetVector(BaseMapSt, new Vector4(.5f,.5f,(cell%2)*.5f,(cell/2)*.5f));
                 renderer.SetPropertyBlock(block);
-                crackQuads.Add(go);
-                if (i == current - 1 && previous < current)
-                    SoundLibrary.Play(SoundLibrary.Sfx.Glass, go.transform.position, 0.35f, 1.3f);
+                crackQuads.Add(filter);
+                if (audible && i == current - 1)
+                    SoundLibrary.Play(SoundLibrary.Sfx.Glass, windshield.TransformPoint(new Vector3(x,y,surfaceOffset)), .35f, 1.3f);
             }
+        }
+
+        private void UpdatePaintScrapes()
+        {
+            if (bodywork == null || Time.time < nextScuff ||
+                !bodywork.TryGetSideContact(out var point, out _, out var tangent, out float strength) || strength < .25f) return;
+            nextScuff = Time.time + .12f;
+            Vector3 p = transform.InverseTransformPoint(point);
+            if (Mathf.Abs(p.x) < .57f || Mathf.Abs(p.x) > 2.3f || p.y < -.65f || p.y > 1.5f || Mathf.Abs(p.z) > 3.35f)
+                return;
+            float direction = Vector3.Dot(transform.forward,tangent) < 0f ? -1f : 1f;
+            var mark = new Vector4(p.x,p.y,p.z,strength * direction);
+            for (int i = 0; i < scrapeMarks.Count; ++i)
+            {
+                var old = scrapeMarks[i];
+                if (Mathf.Sign(old.x) != Mathf.Sign(mark.x) || Mathf.Abs(old.y-mark.y) > .11f || Mathf.Abs(old.z-mark.z) > .43f) continue;
+                // More scraping can deepen this mark, but never heal it or re-spawn it at a different location.
+                if (Mathf.Abs(old.w) + .11f < strength)
+                {
+                    old.w = strength * Mathf.Sign(old.w);
+                    scrapeMarks[i] = old;
+                }
+                return;
+            }
+            if (scrapeMarks.Count < VehiclePaintWear.Capacity) scrapeMarks.Add(mark);
+        }
+
+        private void RestorePaint()
+        {
+            if (scrapeMarks.Count > 0) scrapeMarks.Clear();
+            nextScuff = Time.time + .4f;
         }
 
         private void Update()
         {
-            if (IsServer && IsSpawned) UpdateHeat();
-            UpdateSteam();
-            if (Time.deltaTime > 0f)
-                velocity = Vector3.Lerp(velocity, (transform.position - lastPosition) / Time.deltaTime, 0.3f);
+            if (IsServer && IsSpawned)
+            {
+                UpdateHeat();
+                UpdatePaintScrapes();
+            }
+            Vector3 step = transform.position - lastPosition;
             lastPosition = transform.position;
+            if (Time.deltaTime > 0f)
+                velocity = step.sqrMagnitude > 25f ? Vector3.zero : Vector3.Lerp(velocity,
+                    Vector3.ClampMagnitude(step / Time.deltaTime,74f), 1f-Mathf.Exp(-Time.deltaTime*12f));
+            UpdateSteam();
+            if (heat.Value <= 0.7f || LocalPlayerRole.Current == PlayerRole.None) warnedCrewOverheat = false;
+            else if (!warnedCrewOverheat && Overheated && health != null && !health.IsDead)
+            {
+                warnedCrewOverheat = true;
+                SoundLibrary.Play2D(SoundLibrary.Sfx.RadiatorOverheat, 0.90f);
+            }
             UpdateRims();
         }
 
@@ -389,42 +569,177 @@ namespace RacingProject.Car
 
         private void UpdateSteam()
         {
-            float amount = radiator.Value && (health == null || !health.IsDead) ? Mathf.Lerp(0.25f, 1f, heat.Value) : 0f;
+            float amount = radiator.Value && (health == null || !health.IsDead) ? Mathf.Lerp(.25f,1f,heat.Value) : 0f;
             if (steam != null)
             {
-                var emission = steam.emission;
-                emission.rateOverTime = amount * 45f;
-                if (amount > 0f && !steam.isPlaying) steam.Play();
+                if (amount > 0f && !steamStyled)
+                {
+                    WakeBrush.Cloud(steam,2,.48f,1.08f,.23f,.58f,90);
+                    var setup = steam.main;
+                    setup.playOnAwake = false; setup.loop = true; setup.simulationSpace = ParticleSystemSimulationSpace.World;
+                    setup.gravityModifier = 0f; setup.maxParticles = 90;
+                    var emission = steam.emission; emission.enabled = false;
+                    var shape = steam.shape; shape.enabled = false;
+                    steamStyled = true;
+                }
+                if (amount > 0f)
+                {
+                    float travel = Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(1.5f,18f,velocity.magnitude));
+                    Vector3 flatFlow = Vector3.ProjectOnPlane(velocity,Vector3.up);
+                    if (!steamWasActive) steamCredit = 4f;
+                    steamCredit = Mathf.Min(6f,steamCredit + Mathf.Min(.06f,Time.deltaTime) * Mathf.Lerp(15f,44f,amount));
+                    while (steamCredit >= 1f)
+                    {
+                        steamCredit--;
+                        float q=Unit(), v=Unit();
+                        Vector3 wind = flatFlow * Mathf.Lerp(.94f,.74f,travel);
+                        Vector3 lift = Vector3.up * Mathf.Lerp(1.45f + q*1.35f,.19f + q*.32f,travel);
+                        Vector3 spread = transform.right * (v-.5f) * (1f + .56f*travel);
+                        WakeBrush.Emit(steam,steam.transform.position+transform.right*(v-.5f)*.24f,wind+lift+spread,
+                            Mathf.Lerp(.28f,.49f,q), Mathf.Lerp(.57f,1.14f,v),
+                            new Color(.77f,.87f,.9f,Mathf.Lerp(.49f,.31f,travel)*Mathf.Lerp(.75f,1f,amount)),
+                            Unit()*360f);
+                    }
+                }
+                else
+                {
+                    steamCredit = 0f;
+                    if (steamWasActive) steam.Clear(false);
+                }
+                steamWasActive = amount > 0f;
             }
             if (steamHiss != null)
             {
-                steamHiss.volume = Mathf.MoveTowards(steamHiss.volume, amount * 0.55f, Time.deltaTime);
-                if (steamHiss.volume > 0.001f && !steamHiss.isPlaying) steamHiss.Play();
-                else if (steamHiss.volume <= 0.001f && steamHiss.isPlaying) steamHiss.Stop();
+                steamHiss.volume = Mathf.MoveTowards(steamHiss.volume, amount * .55f, Time.deltaTime);
+                if (steamHiss.volume > .001f && !steamHiss.isPlaying) steamHiss.Play();
+                else if (steamHiss.volume <= .001f && steamHiss.isPlaying) steamHiss.Stop();
             }
         }
 
+        private float Unit()
+        {
+            fxRng ^= fxRng << 13; fxRng ^= fxRng >> 17; fxRng ^= fxRng << 5;
+            return (fxRng >> 8) * (1f / 16777216f);
+        }
+
         // Диск спущенного колеса на ходу высекает искры и скрежещет
+        private void BindRim(int index)
+        {
+            if (rimMeshes[index] != null || wheels[index] == null) return;
+            Vector3 wheelCenter = wheels[index].transform.position;
+            float nearest = .49f;
+            foreach (var filter in GetComponentsInChildren<MeshFilter>(true))
+            {
+                Mesh mesh = filter.sharedMesh;
+                if (mesh == null || mesh.subMeshCount < 4 || !filter.TryGetComponent(out MeshRenderer renderer))
+                    continue;
+                Material[] materials = renderer.sharedMaterials;
+                // Tahoe has separate metallic rim and tire submeshes. Use the actual rim extents.
+                bool isTahoeWheel = false;
+                int metalIndex = -1;
+                for (int i = 0; i < Mathf.Min(materials.Length,mesh.subMeshCount); ++i)
+                {
+                    if (materials[i] == null) continue;
+                    string materialName = materials[i].name;
+                    if (materialName.IndexOf("wheel1b_diff", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                        isTahoeWheel = true; // brake disc confirms the mesh, but is not the ground-facing rim
+                    if (materialName.Equals("Chrome",System.StringComparison.OrdinalIgnoreCase))
+                        metalIndex = i;
+                }
+                if (!isTahoeWheel || metalIndex < 0) continue;
+                float d = (filter.transform.position - wheelCenter).sqrMagnitude;
+                if (d >= nearest) continue;
+                Bounds bounds = mesh.GetSubMesh(metalIndex).bounds;
+                float radius = Mathf.Max(bounds.extents.y,bounds.extents.z);
+                float lip = Mathf.Max(Mathf.Abs(bounds.min.x),Mathf.Abs(bounds.max.x));
+                if (radius < .10f || radius > .42f) continue;
+                nearest = d;
+                rimMeshes[index] = filter;
+                rimDimensions[index] = new Vector2(radius,lip);
+            }
+        }
+
+        private bool CheckRimContact(int index, out RaycastHit hit)
+        {
+            hit = default;
+            var mesh = rimMeshes[index];
+            if (mesh == null || !mesh.gameObject.activeInHierarchy) return false;
+            var wheel = wheels[index];
+            Transform visual = mesh.transform;
+            Vector3 up = transform.up;
+            if (wheel.GetGroundHit(out WheelHit ground) && Vector3.Dot(ground.normal,up) > .6f)
+                up = ground.normal;
+            Vector3 axle = visual.right;
+            Vector3 down = Vector3.ProjectOnPlane(-up,axle).normalized;
+            if (down.sqrMagnitude < .5f) return false;
+            float side = Mathf.Sign(transform.InverseTransformPoint(visual.position).x);
+            Vector3 outside = axle * (side * Mathf.Sign(Vector3.Dot(axle,transform.right)));
+            Vector3 scale = visual.lossyScale;
+            Vector3 lip = visual.position + down*(rimDimensions[index].x*Mathf.Abs(scale.y)) +
+                outside*(rimDimensions[index].y*Mathf.Abs(scale.x));
+
+            // Probe only a few centimetres around metal, not the suspension travel or the tyre sole.
+            // The short outer probe can meet the vertical curb face as well as an up-facing surface.
+            float best = .056f;
+            int count = Physics.SphereCastNonAlloc(lip+up*.056f,.032f,-up,rimTouches,best,~0,QueryTriggerInteraction.Ignore);
+            bool found = ClosestExternal(count, ref best, ref hit);
+            if (!found)
+            {
+                best = .068f;
+                count = Physics.SphereCastNonAlloc(lip-outside*.034f,.028f,outside,rimTouches,best,~0,QueryTriggerInteraction.Ignore);
+                found = ClosestExternal(count, ref best, ref hit);
+            }
+            return found;
+        }
+
+        private bool ClosestExternal(int count, ref float best, ref RaycastHit hit)
+        {
+            bool found = false;
+            for (int i = 0; i < count; ++i)
+            {
+                RaycastHit candidate = rimTouches[i];
+                if (candidate.collider == null || candidate.distance <= .001f || candidate.distance > best ||
+                    candidate.collider.transform.IsChildOf(transform)) continue;
+                hit = candidate;
+                best = candidate.distance;
+                found = true;
+            }
+            return found;
+        }
+
         private void UpdateRims()
         {
+            if (FlatCount == 0 || Time.deltaTime <= 0f) return;
+            float speed = velocity.magnitude;
             for (int i = 0; i < wheels.Length; i++)
             {
                 if (rimSparks[i] == null || wheels[i] == null) continue;
-                Vector3 center = wheels[i].transform.position;
-                float radius = baseRadius[i] * wheels[i].transform.lossyScale.y;
-                float speed = velocity.magnitude;
-                bool touching = Physics.Raycast(center, -transform.up, out RaycastHit hit, radius + wheels[i].suspensionDistance + 0.3f,
-                                                ~0, QueryTriggerInteraction.Ignore) && !hit.collider.transform.IsChildOf(transform);
-                float amount = touching ? Mathf.Clamp01((speed - 3f) / 20f) : 0f;
-                if (touching) rimSparks[i].transform.position = hit.point + transform.up * 0.05f;
-                if (velocity.sqrMagnitude > 0.5f)
-                    rimSparks[i].transform.rotation = Quaternion.LookRotation(-velocity.normalized + transform.up * 0.3f);
-                var emission = rimSparks[i].emission;
-                emission.rateOverTime = amount * 120f;
+                RaycastHit hit = default;
+                bool touching = speed > 3f && CheckRimContact(i, out hit);
+                float amount = touching ? Mathf.InverseLerp(3f,22f,speed) : 0f;
+                if (touching && Time.time >= rimNextSpark[i])
+                {
+                    // A handful at the actual contact, separated by a dark interval rather than a stream.
+                    rimNextSpark[i] = Time.time + Mathf.Lerp(.61f,.31f,amount) + Unit()*.13f;
+                    Vector3 skid = Vector3.ProjectOnPlane(velocity,hit.normal).normalized;
+                    if (skid.sqrMagnitude < .1f) skid = transform.forward;
+                    int count = Mathf.RoundToInt(Mathf.Lerp(3f,rimTouched[i] ? 6f : 9f,amount));
+                    for (int j = 0; j < count; ++j)
+                    {
+                        float a = Unit(), b = Unit();
+                        WakeBrush.Emit(rimSparks[i],hit.point + hit.normal*(.022f + b*.038f),
+                            velocity*.23f - skid*(2.5f+a*5.2f) + hit.normal*(1f+2.7f*b)
+                            + transform.right*(Unit()-.5f)*1.6f,.016f+b*.030f,.075f+a*.116f,
+                            Color.Lerp(new Color(.96f,.39f,.08f,.85f),new Color(1f,.88f,.58f,.92f),b), a*360f);
+                    }
+                }
+                rimTouched[i] = touching;
                 if (rimAudio[i] != null)
                 {
-                    rimAudio[i].volume = Mathf.MoveTowards(rimAudio[i].volume, amount * 0.7f, Time.deltaTime * 3f);
-                    rimAudio[i].pitch = 0.85f + amount * 0.35f;
+                    rimAudio[i].volume = Mathf.MoveTowards(rimAudio[i].volume, amount * .7f, Time.deltaTime * 3f);
+                    rimAudio[i].pitch = .85f + amount * .35f;
+                    if (!AudioListener.pause && rimAudio[i].volume > .01f && !rimAudio[i].isPlaying) rimAudio[i].Play();
+                    else if (rimAudio[i].volume <= .002f && rimAudio[i].isPlaying) rimAudio[i].Stop();
                 }
             }
         }

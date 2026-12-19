@@ -25,12 +25,13 @@ namespace RacingProject.Effects
         private readonly List<Renderer> glows = new List<Renderer>();
         private readonly List<float> phases = new List<float>();
         private MaterialPropertyBlock block;
+        private Mesh quad;
 
         private void Start()
         {
             if (glowMaterial == null) return;
             block = new MaterialPropertyBlock();
-            Mesh quad = BuildQuad();
+            quad = BuildQuad();
             foreach (Transform point in points)
             {
                 if (point == null) continue;
@@ -45,7 +46,7 @@ namespace RacingProject.Effects
                 renderer.receiveShadows = false;
                 glows.Add(renderer);
                 // Сдвиг фазы по ориентиру: огни одной вышки мигают вместе
-                Vector3 p = point.root.position;
+                Vector3 p = point.position;
                 phases.Add(Mathf.Repeat((p.x * 0.013f + p.z * 0.029f), 1f));
             }
         }
@@ -61,24 +62,36 @@ namespace RacingProject.Effects
             return mesh;
         }
 
+        private void OnDestroy()
+        {
+            foreach (Renderer glow in glows)
+                if (glow != null) Destroy(glow.gameObject);
+            if (quad != null) Destroy(quad);
+        }
+
         private void LateUpdate()
         {
             if (glows.Count == 0) return;
             Vector3 eye = ActiveListener.Position;
-            float t = Time.time / period;
+            float t = Time.time / Mathf.Max(.2f, period);
+            float adaptation = Mathf.Lerp(.36f, 1f, TimeOfDay.Night);
             for (int i = 0; i < glows.Count; i++)
             {
                 Renderer glow = glows[i];
                 if (glow == null) continue;
-                bool on = Mathf.Repeat(t + phases[i], 1f) < onShare;
-                glow.enabled = on;
-                if (!on) continue;
+                float phase = Mathf.Repeat(t + phases[i], 1f);
+                float edge = Mathf.Min(.06f, onShare * .28f);
+                float envelope = Mathf.SmoothStep(0f, 1f, phase / Mathf.Max(.001f, edge)) *
+                                 Mathf.SmoothStep(0f, 1f, (onShare - phase) / Mathf.Max(.001f, edge * 1.8f));
                 Transform tr = glow.transform;
                 Vector3 toEye = eye - tr.position;
-                if (toEye.sqrMagnitude > 0.01f)
-                    tr.rotation = Quaternion.LookRotation(-toEye);
-                block.Clear();
-                block.SetColor(ColorId, color * brightness);
+                float distance = toEye.magnitude;
+                float strength = envelope * adaptation * Mathf.SmoothStep(0f, 1f, (distance - 8f) / 22f);
+                glow.enabled = strength > .008f;
+                if (!glow.enabled) continue;
+                tr.rotation = Quaternion.LookRotation(-toEye);
+                float emission = Mathf.Clamp(brightness, 0f, 8f);
+                block.SetColor(ColorId, new Color(color.r * emission, color.g * emission, color.b * emission, color.a * strength));
                 glow.SetPropertyBlock(block);
             }
         }

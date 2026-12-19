@@ -36,10 +36,26 @@ namespace RacingProject.Car
         {
             if (health == null && enemyHealth == null)
                 health = GetComponentInParent<PlayerHealth>();
+            // Same anchors and authoritative damage logic, new art at the point of presentation.
+            WakeBrush.Cloud(smoke, 0, .72f, 1.65f, .34f, .98f, 105);
+            if (fire != null)
+            {
+                WakeBrush.Look(fire, WakeBrush.Hot, 1, false);
+                var main = fire.main;
+                main.startColor = new ParticleSystem.MinMaxGradient(
+                    new Color(1f, .70f, .38f, .72f), new Color(1f, .92f, .70f, .94f));
+            }
+            if (health != null && enemyHealth == null)
+            {
+                var state = GetComponentInParent<CarDamageState>();
+                if (state != null && !state.TryGetComponent<VehicleBodyArt>(out _))
+                    state.gameObject.AddComponent<VehicleBodyArt>();
+            }
         }
 
         private void OnEnable()
         {
+            lastFraction = -1f;
             if (health != null)
                 health.OnDeath += OnCarDeath;
         }

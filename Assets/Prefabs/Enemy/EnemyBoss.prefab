@@ -10227,6 +10227,14 @@ PrefabInstance:
       propertyPath: m_Mesh
       value: 
       objectReference: {fileID: 4300000, guid: 62a3d0d3aa09caf47b6deb135d8865cf, type: 2}
+    - target: {fileID: 1853139857225602833, guid: 7b29eb5e3eb2f4b45af6264b796a1edb, type: 3}
+      propertyPath: m_audioClip
+      value:
+      objectReference: {fileID: 8300000, guid: aabda428cb0857dea0791b37a1d6aa17, type: 3}
+    - target: {fileID: 1853139857225602833, guid: 7b29eb5e3eb2f4b45af6264b796a1edb, type: 3}
+      propertyPath: m_Resource
+      value:
+      objectReference: {fileID: 8300000, guid: aabda428cb0857dea0791b37a1d6aa17, type: 3}
     m_RemovedComponents: []
     m_RemovedGameObjects:
     - {fileID: 7347445313812307252, guid: 7b29eb5e3eb2f4b45af6264b796a1edb, type: 3}
@@ -10278,7 +10286,7 @@ MonoBehaviour:
   heavySpeed: 9
   fullSpeed: 22
   scrapeClip: {fileID: 8300000, guid: 7fd591cfac7d5304fa503189be115344, type: 3}
-  output: {fileID: 24300002, guid: c3c175d8752a37c4093a02ffe181acd5, type: 2}
+  output: {fileID: 24300022, guid: c3c175d8752a37c4093a02ffe181acd5, type: 2}
   scrapeVolume: 0.8
   glassShards: {fileID: 2998738491876566414}
   impactSparks: {fileID: 4451767045868761235}

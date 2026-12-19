@@ -144,7 +144,7 @@ namespace RacingProject.Car
 
         private void Start()
         {
-            Engine.Play();
+            if (Engine != null && !Engine.mute) Engine.Play();
             rb = GetComponent<Rigidbody>();
             rb.centerOfMass = centerOfMass;
             if (health == null)
@@ -276,7 +276,7 @@ namespace RacingProject.Car
 
             // Аудио двигателя
             float correction = Mathf.Lerp(1f, 1.4f, throttleInput);
-            Engine.pitch = misfire ? correction * 0.82f : correction;
+            if (Engine != null && !Engine.mute) Engine.pitch = misfire ? correction * 0.82f : correction;
 
             // UI
             UpdateGauges();

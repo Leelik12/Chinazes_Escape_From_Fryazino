@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+using RacingProject.Audio;
+using UnityEngine;
 
 namespace RacingProject.Props
 {
@@ -20,9 +21,22 @@ namespace RacingProject.Props
         [SerializeField] private Material lampOff;
         [SerializeField] private float blinkRate = 1.4f;
         [SerializeField] private AudioSource bell;
+        [SerializeField] private AudioClip driveClip;
+        [SerializeField] private AudioClip latchClip;
+        private AudioSource drive;
 
         public float TrackDistance => trackDistance;
         public bool Closed => closed;
+
+        internal bool TryGetLitSignal(int post, out Vector3 position)
+        {
+            position = default;
+            if (!closed || phase < 0) return false;
+            int i = post * 2 + phase;
+            if (i < 0 || i >= lamps.Length || !lamps[i] || !lamps[i].gameObject.activeInHierarchy) return false;
+            position = lamps[i].bounds.center;
+            return true;
+        }
 
         private bool closed;
         private float lift = 1f;
@@ -36,6 +50,21 @@ namespace RacingProject.Props
                 if (arms[i] != null) down[i] = arms[i].localRotation;
             Apply();
             SetLamps(-1);
+            if (driveClip != null && bell != null)
+            {
+                drive = bell.gameObject.AddComponent<AudioSource>();
+                drive.playOnAwake = false;
+                drive.clip = driveClip;
+                drive.outputAudioMixerGroup = bell.outputAudioMixerGroup;
+                drive.spatialBlend = 1f;
+                drive.rolloffMode = AudioRolloffMode.Linear;
+                drive.minDistance = 3f;
+                drive.maxDistance = 48f;
+                drive.dopplerLevel = 0f;
+                drive.priority = 134;
+                drive.loop = true;
+                drive.volume = 0.52f;
+            }
         }
 
         public void SetClosed(bool value)
@@ -48,6 +77,8 @@ namespace RacingProject.Props
                 else bell.Stop();
             }
             if (!closed) SetLamps(-1);
+            if (drive != null && !drive.isPlaying && isActiveAndEnabled && !AudioListener.pause &&
+                !Mathf.Approximately(lift, closed ? 0f : 1f)) drive.Play();
         }
 
         private void Update()
@@ -55,8 +86,14 @@ namespace RacingProject.Props
             float target = closed ? 0f : 1f;
             if (!Mathf.Approximately(lift, target))
             {
-                lift = Mathf.MoveTowards(lift, target, Time.deltaTime / armTime);
+                if (drive != null && !drive.isPlaying && !AudioListener.pause) drive.Play();
+                lift = Mathf.MoveTowards(lift, target, Time.deltaTime / Mathf.Max(0.01f, armTime));
                 Apply();
+                if (Mathf.Approximately(lift, target))
+                {
+                    if (drive != null) drive.Stop();
+                    if (bell != null && latchClip != null) bell.PlayOneShot(latchClip, 0.5f);
+                }
             }
             if (closed) SetLamps((int)(Time.time * blinkRate * 2f) & 1);
         }

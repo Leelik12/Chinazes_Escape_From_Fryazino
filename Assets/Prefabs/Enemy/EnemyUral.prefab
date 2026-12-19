@@ -5869,9 +5869,9 @@ AudioSource:
   m_GameObject: {fileID: 5802376543223005473}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
-  m_audioClip: {fileID: 8300000, guid: 7480e0f7d69484a469e3f0faa25c4c75, type: 3}
-  m_Resource: {fileID: 8300000, guid: 7480e0f7d69484a469e3f0faa25c4c75, type: 3}
+  OutputAudioMixerGroup: {fileID: 24300022, guid: c3c175d8752a37c4093a02ffe181acd5, type: 2}
+  m_audioClip: {fileID: 8300000, guid: 1b8fc71182975622abcb64ea9e470cb1, type: 3}
+  m_Resource: {fileID: 8300000, guid: 1b8fc71182975622abcb64ea9e470cb1, type: 3}
   m_PlayOnAwake: 1
   m_Volume: 0.45
   m_Pitch: 1
@@ -5879,7 +5879,7 @@ AudioSource:
   Mute: 0
   Spatialize: 0
   SpatializePostEffects: 0
-  Priority: 128
+  Priority: 124
   DopplerLevel: 0.5
   MinDistance: 6
   MaxDistance: 120
@@ -11299,7 +11299,7 @@ MonoBehaviour:
   heavySpeed: 9
   fullSpeed: 22
   scrapeClip: {fileID: 8300000, guid: 7fd591cfac7d5304fa503189be115344, type: 3}
-  output: {fileID: 24300002, guid: c3c175d8752a37c4093a02ffe181acd5, type: 2}
+  output: {fileID: 24300022, guid: c3c175d8752a37c4093a02ffe181acd5, type: 2}
   scrapeVolume: 0.8
   glassShards: {fileID: 8153098943018723442}
   impactSparks: {fileID: 392169227443079522}

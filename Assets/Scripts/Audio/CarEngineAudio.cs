@@ -14,6 +14,8 @@ namespace RacingProject.Audio
         [SerializeField] private CarControllerSample car;
         [Tooltip("Слои по возрастанию оборотов")]
         [SerializeField] private AudioClip[] layers = new AudioClip[0];
+        [Tooltip("Closed-throttle takes in the same RPM order. Missing takes fall back to the driven loop.")]
+        [SerializeField] private AudioClip[] coastLayers = new AudioClip[0];
         [Tooltip("Обороты, на которых записан каждый слой (Tools/Audio/generate_vehicle_sounds.py)")]
         [SerializeField] private float[] layerRpm = { 820f, 1900f, 3400f, 5400f };
         [SerializeField] private AudioMixerGroup output;
@@ -42,6 +44,11 @@ namespace RacingProject.Audio
 
         private AudioSource[] sources;
         private AudioLowPassFilter[] filters;
+        private AudioSource[] coastSources;
+        private AudioLowPassFilter[] coastFilters;
+        private float cabinMix;
+        private float roleGain;
+        private double startDsp;
         private float rpm01;
         private float throttle;
         private int gear;
@@ -56,29 +63,56 @@ namespace RacingProject.Audio
 
         private void Start()
         {
-            sources = new AudioSource[layers.Length];
-            filters = new AudioLowPassFilter[layers.Length];
-            for (int i = 0; i < layers.Length; i++)
+            int count = Mathf.Min(layers.Length, layerRpm.Length);
+            sources = new AudioSource[count];
+            filters = new AudioLowPassFilter[count];
+            coastSources = new AudioSource[count];
+            coastFilters = new AudioLowPassFilter[count];
+            startDsp = AudioSettings.dspTime;
+            for (int i = 0; i < count; i++)
             {
-                var go = new GameObject("EngineLayer " + i);
-                go.transform.SetParent(transform, false);
-                var source = go.AddComponent<AudioSource>();
-                source.clip = layers[i];
-                source.loop = true;
-                source.playOnAwake = false;
-                source.volume = 0f;
-                source.spatialBlend = spatialBlend;
-                source.minDistance = 6f;
-                source.maxDistance = 140f;
-                source.dopplerLevel = 0f;
-                source.outputAudioMixerGroup = output;
-                // Разные слои начинаются с разных мест, чтобы их узор не совпадал
-                source.time = layers[i] != null ? Random.Range(0f, layers[i].length) : 0f;
-                source.Play();
-                filters[i] = go.AddComponent<AudioLowPassFilter>();
-                sources[i] = source;
+                sources[i] = MakeLayer("EngineDrive " + i, layers[i], out filters[i]);
+                if (coastLayers != null && i < coastLayers.Length)
+                    coastSources[i] = MakeLayer("EngineCoast " + i, coastLayers[i], out coastFilters[i]);
             }
             smoothRpm = idleRpm;
+        }
+
+        private AudioSource MakeLayer(string name, AudioClip clip, out AudioLowPassFilter filter)
+        {
+            filter = null;
+            if (clip == null) return null;
+            var go = new GameObject(name);
+            go.transform.SetParent(transform, false);
+            var source = go.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.clip = clip;
+            source.loop = true;
+            source.volume = 0f;
+            source.priority = 93;
+            source.spatialBlend = spatialBlend;
+            source.minDistance = 6f;
+            source.maxDistance = 140f;
+            source.dopplerLevel = 0f;
+            source.outputAudioMixerGroup = output;
+            filter = go.AddComponent<AudioLowPassFilter>();
+            filter.lowpassResonanceQ = 1f;
+            return source;
+        }
+
+        private void Blend(AudioSource source, AudioLowPassFilter filter, float gain, float pitch, float cutoff, float dt)
+        {
+            if (source == null) return;
+            source.volume = Mathf.MoveTowards(source.volume, gain, dt * 6f);
+            source.pitch = pitch;
+            filter.cutoffFrequency = cutoff;
+            if (source.volume > 0.0015f && !source.isPlaying && !AudioListener.pause)
+            {
+                // Inactive RPM bands don't consume real voices. Re-entry does not retrigger a fixed attack.
+                source.timeSamples = (int)(((AudioSettings.dspTime - startDsp) * source.clip.frequency) % Mathf.Max(1, source.clip.samples));
+                source.Play();
+            }
+            else if (source.volume < 0.0007f && source.isPlaying) source.Stop();
         }
 
         private void Update()
@@ -101,16 +135,21 @@ namespace RacingProject.Audio
             UpdateEvents(dt);
 
             float load = Mathf.Clamp01(smoothLoad);
-            float master = volume * Mathf.Lerp(offLoadVolume, 1f, load) * (1f - shiftDip * 0.6f) * (1f - misfireDip * 0.7f);
-            float cutoff = Mathf.Lerp(offLoadCutoff, onLoadCutoff, load * load) * (1f - shiftDip * 0.5f);
-            // Перебои разбитого мотора — тон проседает
-            float pitchDrop = 1f - misfireDip * 0.15f;
+            var role = LocalPlayerRole.Current;
+            cabinMix = Mathf.MoveTowards(cabinMix, role == PlayerRole.Driver ? 1f : role == PlayerRole.Solo ? .36f : 0f, dt * 3f);
+            roleGain = Mathf.MoveTowards(roleGain, role == PlayerRole.None ? 0f : 1f, dt * 3f);
+            float master = roleGain * volume * Mathf.Lerp(offLoadVolume, 1f, Mathf.Sqrt(load)) *
+                           (1f - shiftDip * .58f) * (1f - misfireDip * .62f);
+            float openness = Mathf.Lerp(.16f, 1f, Mathf.Sqrt(load));
+            float cutoff = Mathf.Clamp(Mathf.Lerp(offLoadCutoff, onLoadCutoff, openness) * Mathf.Lerp(1f, .52f, cabinMix), 600f, 19800f);
+            float drive = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.08f, .88f, load));
             for (int i = 0; i < sources.Length; i++)
             {
-                float weight = LayerWeight(i, smoothRpm);
-                sources[i].volume = master * weight;
-                sources[i].pitch = Mathf.Clamp(smoothRpm / layerRpm[Mathf.Min(i, layerRpm.Length - 1)], 0.5f, 2.2f) * pitchDrop;
-                filters[i].cutoffFrequency = cutoff;
+                float band = master * LayerWeight(i, smoothRpm);
+                float pitch = Mathf.Clamp(smoothRpm / Mathf.Max(1f, layerRpm[i]), .5f, 2.2f) * (1f - misfireDip * .13f);
+                bool hasCoast = coastSources[i] != null;
+                Blend(sources[i], filters[i], band * (hasCoast ? Mathf.Sqrt(drive) : 1f), pitch, cutoff, dt);
+                if (hasCoast) Blend(coastSources[i], coastFilters[i], band * Mathf.Sqrt(1f - drive), pitch, cutoff * .82f, dt);
             }
         }
 
@@ -135,6 +174,7 @@ namespace RacingProject.Audio
             shiftDip = Mathf.MoveTowards(shiftDip, 0f, dt * 5f);
             misfireDip = Mathf.MoveTowards(misfireDip, misfire ? 1f : 0f, dt * (misfire ? 30f : 8f));
 
+            if (LocalPlayerRole.Current == PlayerRole.None) { lastGear = -1; nextPop = 0f; lastThrottle = 0f; return; }
             if (lastGear >= 0 && gear != lastGear && gear != 0)
             {
                 shiftDip = 1f;

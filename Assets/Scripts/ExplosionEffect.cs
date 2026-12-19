@@ -25,6 +25,12 @@ namespace RacingProject
         private void Start()
         {
             startTime = Time.time;
+            // The shared bank supplies original close/far layers. Keep packaged particles as a shader fallback.
+            if (ChaseContactFx.Detonation(transform.position, power))
+            {
+                foreach (var legacy in GetComponentsInChildren<ParticleSystem>(true))
+                    legacy.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+            }
             Exploded?.Invoke(transform.position, power);
             if (flashLight != null)
                 startIntensity = flashLight.intensity;
@@ -35,7 +41,7 @@ namespace RacingProject
         {
             if (flashLight == null) return;
 
-            float t = (Time.time - startTime) / flashDuration;
+            float t = (Time.time - startTime) / Mathf.Clamp(flashDuration, .025f, .20f);
             if (t >= 1f)
             {
                 flashLight.enabled = false;

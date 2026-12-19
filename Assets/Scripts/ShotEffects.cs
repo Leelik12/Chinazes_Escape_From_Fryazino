@@ -16,21 +16,23 @@ namespace RacingProject
         public static void PlayMuzzle(MonoBehaviour owner, ParticleSystem muzzleFlash, Light muzzleLight, float lightDuration)
         {
             Fired?.Invoke(owner.transform.position);
-            if (muzzleFlash != null)
+            if (muzzleFlash != null && !ChaseContactFx.Muzzle(muzzleFlash.transform.position, muzzleFlash.transform.forward, owner is Enemy.EnemyGun))
                 muzzleFlash.Play();
-            if (muzzleLight != null)
+            if (muzzleLight != null && !ChaseContactFx.LightFlash(muzzleLight, lightDuration))
                 owner.StartCoroutine(FlashLight(muzzleLight, lightDuration));
         }
 
         public enum HitSurface { Concrete, Metal, Dirt }
+        private static readonly Collider[] surfaceHits = new Collider[24];
 
         // Из чего поверхность в точке попадания: машины, бочки и прочая техника — металл, террейн — грунт, остальное — камень
         public static HitSurface SurfaceAt(Vector3 point, Vector3 normal)
         {
-            Collider[] found = Physics.OverlapSphere(point - normal * 0.05f, 0.12f, ~0, QueryTriggerInteraction.Ignore);
+            int count = Physics.OverlapSphereNonAlloc(point - normal * 0.05f, 0.12f, surfaceHits, ~0, QueryTriggerInteraction.Ignore);
             HitSurface result = HitSurface.Concrete;
-            foreach (Collider collider in found)
+            for (int i = 0; i < count; i++)
             {
+                Collider collider = surfaceHits[i];
                 if (collider is TerrainCollider) { result = HitSurface.Dirt; continue; }
                 if (collider.attachedRigidbody != null || collider.GetComponentInParent<CarDeformation>() != null)
                     return HitSurface.Metal;
@@ -45,10 +47,14 @@ namespace RacingProject
         public static void SpawnImpact(GameObject dustPrefab, GameObject sparksPrefab, Vector3 point, Vector3 normal, float offset, float lifetime)
         {
             Vector3 position = point + normal * offset;
-            Quaternion rotation = Quaternion.LookRotation(normal);
+            if (normal.sqrMagnitude < .00001f) normal = Vector3.up;
             HitSurface surface = SurfaceAt(point, normal);
-            if (surface != HitSurface.Metal) SpawnTimed(dustPrefab, position, rotation, lifetime);
-            if (surface != HitSurface.Dirt) SpawnTimed(sparksPrefab, position, rotation, lifetime);
+            if (!ChaseContactFx.Contact(surface, position, normal))
+            {
+                Quaternion rotation = Quaternion.LookRotation(normal);
+                if (surface != HitSurface.Metal) SpawnTimed(dustPrefab, position, rotation, lifetime);
+                if (surface != HitSurface.Dirt) SpawnTimed(sparksPrefab, position, rotation, lifetime);
+            }
             SoundLibrary.Play(surface == HitSurface.Metal ? SoundLibrary.Sfx.HitMetal
                 : surface == HitSurface.Dirt ? SoundLibrary.Sfx.HitDirt : SoundLibrary.Sfx.HitConcrete, point);
         }
@@ -103,7 +109,10 @@ namespace RacingProject
         private static void SpawnTracer(Vector3 from, Vector3 to, Color color, Dictionary<Color, Material> materialCache,
             string resourcePath, bool npcProfile)
         {
-            if (!materialCache.TryGetValue(color, out var material) || material == null)
+            if (Tracer.ActiveCount >= 64 || (to-from).sqrMagnitude < .0025f) return;
+            Material material = ChaseContactFx.RibbonMaterial();
+            bool atlas = material != null;
+            if (!atlas && (!materialCache.TryGetValue(color, out material) || material == null))
             {
                 var source = Resources.Load<Material>(resourcePath);
                 if (source == null) return;
@@ -120,7 +129,7 @@ namespace RacingProject
             if (tracer == null)
                 tracer = new GameObject("Tracer").AddComponent<Tracer>();
 
-            tracer.Launch(tracers, from, to, material);
+            tracer.Launch(tracers, from, to, material, npcProfile, atlas, color);
         }
 
         // --- Следы от пуль ---
@@ -132,6 +141,9 @@ namespace RacingProject
         private static Mesh quadMesh;
         private static Material holeMaterial;
         private static Material metalHoleMaterial;
+        private static Material authoredMarks;
+        private static MaterialPropertyBlock markBlock;
+        private static readonly int MarkTile = Shader.PropertyToID("_Tile");
 
         // След остаётся только на неподвижном окружении: коллайдеры машин — упрощённые коробки,
         // и след на них висел бы в воздухе рядом с кузовом
@@ -139,10 +151,14 @@ namespace RacingProject
         public static void SpawnBulletHole(RaycastHit hit)
         {
             if (hit.collider == null) return;
+            var listener = ActiveListener.Current;
+            if (listener != null && (hit.point-listener.transform.position).sqrMagnitude > 100f*100f) return;
             if (holeMaterial == null)
             {
                 holeMaterial = Resources.Load<Material>("Fx/Fx_HoleStone");
                 metalHoleMaterial = Resources.Load<Material>("Fx/Fx_HoleMetal");
+                authoredMarks = Resources.Load<Material>("Fx/ChaseContactMarks");
+                if(authoredMarks!=null && !authoredMarks.shader.isSupported) authoredMarks=null;
                 quadMesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
                 if (holeMaterial == null || quadMesh == null) return;
             }
@@ -151,15 +167,16 @@ namespace RacingProject
             if (car != null)
             {
                 if (car.FindSurface(hit.point, -hit.normal, 0.6f, out Vector3 point, out Vector3 normal, out Transform parent))
-                    PlaceHole(point, normal, parent, metalHoleMaterial != null ? metalHoleMaterial : holeMaterial, Random.Range(0.07f, 0.11f));
+                    PlaceHole(point, normal, parent, metalHoleMaterial != null ? metalHoleMaterial : holeMaterial, Random.Range(0.10f, 0.16f), HitSurface.Metal);
                 return;
             }
             if (hit.rigidbody != null) return;
             if (hit.collider.GetComponentInParent<Unity.Netcode.NetworkObject>() != null) return;
-            PlaceHole(hit.point, hit.normal, null, holeMaterial, Random.Range(0.1f, 0.16f));
+            var kind = hit.collider is TerrainCollider ? HitSurface.Dirt : HitSurface.Concrete;
+            PlaceHole(hit.point, hit.normal, null, holeMaterial, Random.Range(0.14f, 0.22f), kind);
         }
 
-        private static void PlaceHole(Vector3 point, Vector3 normal, Transform parent, Material material, float size)
+        private static void PlaceHole(Vector3 point, Vector3 normal, Transform parent, Material material, float size, HitSurface kind)
         {
 
             if (bulletHoles.Count < MaxBulletHoles)
@@ -179,7 +196,19 @@ namespace RacingProject
             }
             nextBulletHole++;
 
-            hole.GetComponent<MeshRenderer>().sharedMaterial = material;
+            var surfaceRenderer = hole.GetComponent<MeshRenderer>();
+            surfaceRenderer.sharedMaterial = authoredMarks != null ? authoredMarks : material;
+            if (authoredMarks != null)
+            {
+                if(markBlock==null) markBlock=new MaterialPropertyBlock();
+                // Each pool slot has an original stamp; use the spatial hash as well so recycled slots vary.
+                uint hash = ((uint)nextBulletHole * 2654435761u) ^ (uint)Mathf.RoundToInt(point.x * 17f + point.z * 11f);
+                int tile = kind == HitSurface.Metal ? 6 + (int)(hash % 5) : (kind == HitSurface.Dirt ? 11 + (int)(hash % 5) : (int)(hash % 6));
+                const float pad=1f/512f;
+                markBlock.SetVector(MarkTile, new Vector4(.25f-2f*pad,.25f-2f*pad,tile%4*.25f+pad,tile/4*.25f+pad));
+                surfaceRenderer.SetPropertyBlock(markBlock);
+            }
+            else surfaceRenderer.SetPropertyBlock(null);
             // Quad смотрит лицом в -Z, поэтому его Z направлен в поверхность
             hole.SetParent(null, false);
             Quaternion rotation = Quaternion.LookRotation(-normal) * Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));

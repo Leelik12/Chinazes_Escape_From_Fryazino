@@ -1,4 +1,7 @@
 ﻿using TMPro;
+using UnityEngine.UI;
+using RacingProject.Network;
+using RacingProject.Pickups;
 using UnityEngine;
 using RacingProject.Car;
 using RacingProject.Enemy;
@@ -60,6 +63,52 @@ namespace RacingProject.Hud
         private int shownRockets = -1;
         private int shownDamage = -1;
 
+        private static readonly Color CrewAmber = new Color(1f, 0.72f, 0.36f);
+        private static readonly Color CrewRed = new Color(1f, 0.42f, 0.31f);
+        private static readonly Color CrewGreen = new Color(0.58f, 0.95f, 0.72f);
+        private static readonly Color CrewCool = new Color(0.62f, 0.85f, 1f);
+        private CanvasGroup gaugeFader;
+        private float originalGaugeAlpha = 1f;
+        private bool healthKnown, criticalLatched;
+        private float criticalSince = float.NegativeInfinity;
+        private float repairSince = float.NegativeInfinity;
+        private float recoverySince = float.NegativeInfinity;
+        private bool repairing;
+        private CrewBadge driverBadge, gunnerBadge;
+
+        private void OnEnable()
+        {
+            if (healthGauge != null || healthBar != null)
+                RepairKits.PickedUp += OnRepairPickup;
+            if (recovery != null)
+                recovery.SupportedAfterRecovery += OnSupportedRecovery;
+        }
+
+        private void OnDisable()
+        {
+            RepairKits.PickedUp -= OnRepairPickup;
+            if (recovery != null)
+                recovery.SupportedAfterRecovery -= OnSupportedRecovery;
+            ResetFeedback();
+        }
+
+        private void ResetFeedback()
+        {
+            healthKnown = criticalLatched = repairing = false;
+            criticalSince = repairSince = recoverySince = float.NegativeInfinity;
+            if (gaugeFader != null) gaugeFader.alpha = originalGaugeAlpha;
+            driverBadge?.Show(null, Color.clear, 0f);
+            gunnerBadge?.Show(null, Color.clear, 0f);
+        }
+
+        private void OnRepairPickup()
+        {
+            if (LocalPlayerRole.Current != PlayerRole.None && health != null && !health.IsDead)
+                repairSince = Time.time; // Fired by the existing pickup RPC on both seats, including parts-only repairs.
+        }
+
+        private void OnSupportedRecovery() => recoverySince = Time.time;
+
         private void Update()
         {
             UpdateCar();
@@ -69,6 +118,7 @@ namespace RacingProject.Hud
             UpdateRecovery();
             UpdateRockets();
             UpdateDamage();
+            UpdateCrewReadout();
         }
 
         private void UpdateRockets()
@@ -108,17 +158,26 @@ namespace RacingProject.Hud
         {
             if (recoveryPrompt == null || recovery == null) return;
 
-            bool show = recovery.Available;
+            bool canDrive = LocalPlayerRole.Controls(PlayerRole.Driver) && !DeathReplay.Active;
+            float age = Time.time - recoverySince;
+            bool settled = canDrive && !recovery.Available && age < 1.15f;
+            bool show = canDrive && (recovery.Available || settled);
             GameObject root = recoveryRoot != null ? recoveryRoot : recoveryPrompt.gameObject;
             if (root.activeSelf != show)
                 root.SetActive(show);
             if (!show) return;
 
             float progress = recovery.HoldProgress;
-            string text = (recovery.InWater ? "Машина в воде" : recovery.Flipped ? "Машина перевернулась" : "Машина застряла")
-                          + "\nУдерживайте " + GameKeys.Tag(GameAction.Recover) + ", чтобы поставить её на дорогу";
-            if (progress > 0f)
-                text += "  " + Mathf.RoundToInt(progress * 100f) + "%";
+            string text;
+            if (settled)
+                text = "<color=#9BECC1>МАШИНА НА КОЛЁСАХ</color>";
+            else
+            {
+                text = (recovery.InWater ? "Машина в воде" : recovery.Flipped ? "Машина перевернулась" : "Машина застряла")
+                       + "\nУдерживайте " + GameKeys.Tag(GameAction.Recover) + ", чтобы поставить её на дорогу";
+                if (progress > 0f)
+                    text += "  " + Mathf.RoundToInt(progress * 100f) + "%";
+            }
             if (recoveryPrompt.text != text)
                 recoveryPrompt.text = text;
         }
@@ -148,10 +207,36 @@ namespace RacingProject.Hud
             if (health == null || health.MaxHealth <= 0) return;
 
             float value = (float)health.CurrentHealth / health.MaxHealth;
-            string text = Mathf.CeilToInt(value * 100f) + "%";
-            bool low = value < 0.25f;
-            if (healthGauge != null) healthGauge.SetValue(value, text);
-            if (healthBar != null) healthBar.SetValue(value, text, low);
+            bool active = LocalPlayerRole.Current != PlayerRole.None && !health.IsDead && !DeathReplay.Active;
+            string valueText = Mathf.CeilToInt(value * 100f) + "%";
+            if (active && value <= 0.25f && healthKnown && !criticalLatched)
+                criticalSince = Time.time;
+            if (!active || value >= 0.29f) criticalLatched = false;
+            else if (value <= 0.25f) criticalLatched = true;
+            healthKnown = active;
+            repairing = active && Time.time - repairSince < 1.6f;
+            float dipTime = (Time.time - criticalSince) / 0.38f;
+            float dip = active && dipTime >= 0f && dipTime < 1f
+                ? Mathf.Sin(dipTime * Mathf.PI) * (ViewModeService.IsVR ? 0.15f : 0.27f) : 0f;
+
+            // This changes only the durability instrument's optical response. The needle/fill
+            // and number still represent the actual synchronized health; no camera/Volume change.
+            Behaviour gauge = healthGauge != null ? (Behaviour)healthGauge : healthBar;
+            if (gauge != null && dip > 0f && gaugeFader == null)
+            {
+                if (!gauge.TryGetComponent(out gaugeFader))
+                    gaugeFader = gauge.gameObject.AddComponent<CanvasGroup>();
+                originalGaugeAlpha = gaugeFader.alpha;
+            }
+            if (gaugeFader != null) gaugeFader.alpha = originalGaugeAlpha * (1f - dip);
+            if (healthGauge != null) healthGauge.SetValue(value, valueText);
+            if (healthBar != null)
+            {
+                if (repairing) valueText = "<color=#9BECC1>РЕМОНТ  " + valueText + "</color>";
+                else if (criticalLatched && active) valueText = "<color=#FF886E>" + valueText + "</color>";
+                // The old warning blink fades the numeric instrument repeatedly; persistent tint is enough.
+                healthBar.SetValue(value, valueText, false);
+            }
         }
 
         private void UpdateGun()
@@ -174,6 +259,110 @@ namespace RacingProject.Hud
                     color.a = 0.35f + 0.65f * Mathf.Abs(Mathf.Sin(Time.time * 6f));
                     overheatWarning.color = color;
                 }
+            }
+        }
+
+        private void UpdateCrewReadout()
+        {
+            bool live = LocalPlayerRole.Current != PlayerRole.None && !DeathReplay.Active;
+            if (!live)
+            {
+                driverBadge?.Show(null, Color.clear, 0f);
+                gunnerBadge?.Show(null, Color.clear, 0f);
+                return;
+            }
+
+            if (healthGauge != null && LocalPlayerRole.Controls(PlayerRole.Driver) && health != null && !health.IsDead)
+            {
+                string label = null;
+                Color ink = CrewAmber;
+                float alpha = 1f;
+                if (OffscreenEnemyIndicators.TryIncomingCue(out int sector, out float strength))
+                {
+                    label = sector switch { 0 => "УДАР · СПЕРЕДИ", 1 => "УДАР · СПРАВА", 2 => "УДАР · СЗАДИ", _ => "УДАР · СЛЕВА" };
+                    ink = CrewRed;
+                    alpha = strength;
+                }
+                else if (repairing) { label = "РЕМОНТ"; ink = CrewGreen; }
+                else if (criticalLatched) { label = "КРИТИЧЕСКИ"; ink = CrewRed; }
+                else if (OffscreenEnemyIndicators.CrewChased) label = "ПОГОНЯ";
+                else if (OffscreenEnemyIndicators.CrewReleased)
+                {
+                    label = "ОТОРВАЛИСЬ";
+                    ink = CrewCool;
+                }
+                if (label != null && driverBadge == null)
+                    driverBadge = CrewBadge.Create(healthGauge.transform as RectTransform, damageWarning, 63f, 212f, 33f);
+                driverBadge?.Show(label, ink, alpha);
+            }
+            else driverBadge?.Show(null, Color.clear, 0f);
+
+            if (heatGauge != null && LocalPlayerRole.Controls(PlayerRole.Gunner) &&
+                HitMarker.TryGetLocalConfirmation(out bool kill, out float confidence))
+            {
+                if (gunnerBadge == null)
+                    gunnerBadge = CrewBadge.Create(heatGauge.transform as RectTransform, overheatWarning, 51f, 191f, 28f);
+                gunnerBadge?.Show(kill ? "ЦЕЛЬ СНЯТА" : "ПОПАДАНИЕ", kill ? CrewAmber : CrewCool, confidence);
+            }
+            else gunnerBadge?.Show(null, Color.clear, 0f);
+        }
+
+        private sealed class CrewBadge
+        {
+            private GameObject root;
+            private Image panel, stripe;
+            private TextMeshProUGUI label;
+
+            internal static CrewBadge Create(RectTransform parent, TMP_Text template, float y, float width, float height)
+            {
+                if (parent == null || template == null || template.font == null) return null;
+                var go = new GameObject("Crew status", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                go.layer = parent.gameObject.layer;
+                var rect = (RectTransform)go.transform;
+                rect.SetParent(parent, false);
+                rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f);
+                rect.anchoredPosition = new Vector2(0f, y);
+                rect.sizeDelta = new Vector2(width, height);
+
+                var barGo = new GameObject("Rule", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                barGo.layer = go.layer;
+                var bar = (RectTransform)barGo.transform;
+                bar.SetParent(rect, false);
+                bar.anchorMin = new Vector2(0f, .13f);
+                bar.anchorMax = new Vector2(0f, .87f);
+                bar.offsetMin = new Vector2(0f, 0f);
+                bar.offsetMax = new Vector2(4f, 0f);
+
+                var labelGo = new GameObject("Legend", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+                labelGo.layer = go.layer;
+                var labelRect = (RectTransform)labelGo.transform;
+                labelRect.SetParent(rect, false);
+                labelRect.anchorMin = Vector2.zero; labelRect.anchorMax = Vector2.one;
+                labelRect.offsetMin = new Vector2(8f, 0f); labelRect.offsetMax = new Vector2(-4f, 0f);
+                var result = new CrewBadge { root = go, panel = go.GetComponent<Image>(),
+                    stripe = barGo.GetComponent<Image>(), label = labelGo.GetComponent<TextMeshProUGUI>() };
+                result.panel.raycastTarget = result.stripe.raycastTarget = result.label.raycastTarget = false;
+                result.label.font = template.font;
+                result.label.fontSize = height * .71f;
+                result.label.alignment = TextAlignmentOptions.Center;
+                result.label.textWrappingMode = TextWrappingModes.NoWrap;
+                result.label.overflowMode = TextOverflowModes.Ellipsis;
+                result.label.characterSpacing = 1.25f;
+                go.SetActive(false);
+                return result;
+            }
+
+            internal void Show(string text, Color color, float alpha)
+            {
+                bool on = !string.IsNullOrEmpty(text) && alpha > 0.03f;
+                if (root.activeSelf != on) root.SetActive(on);
+                if (!on) return;
+                if (label.text != text) label.text = text;
+                alpha = Mathf.Clamp01(alpha);
+                float blend = alpha < .45f ? alpha / .45f : 1f;
+                color.a = blend;
+                panel.color = new Color(.015f, .028f, .037f, .91f * blend);
+                stripe.color = label.color = color;
             }
         }
 

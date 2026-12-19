@@ -8175,9 +8175,9 @@ AudioSource:
   m_GameObject: {fileID: 569627669}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
-  m_audioClip: {fileID: 8300000, guid: 93bedfb49fe582940be4dfc4f1bfb8ec, type: 3}
-  m_Resource: {fileID: 8300000, guid: 93bedfb49fe582940be4dfc4f1bfb8ec, type: 3}
+  OutputAudioMixerGroup: {fileID: 24300032, guid: c3c175d8752a37c4093a02ffe181acd5, type: 2}
+  m_audioClip: {fileID: 8300000, guid: c18d007792199a0448e1f8620048733a, type: 3}
+  m_Resource: {fileID: 8300000, guid: c18d007792199a0448e1f8620048733a, type: 3}
   m_PlayOnAwake: 0
   m_Volume: 1
   m_Pitch: 1
@@ -8185,7 +8185,7 @@ AudioSource:
   Mute: 0
   Spatialize: 0
   SpatializePostEffects: 0
-  Priority: 128
+  Priority: 80
   DopplerLevel: 1
   MinDistance: 8
   MaxDistance: 250
@@ -17763,9 +17763,9 @@ AudioSource:
   m_GameObject: {fileID: 1319336945}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
-  m_audioClip: {fileID: 8300000, guid: 5303c63c1654aa944b531fcae977539b, type: 3}
-  m_Resource: {fileID: 8300000, guid: 5303c63c1654aa944b531fcae977539b, type: 3}
+  OutputAudioMixerGroup: {fileID: 24300052, guid: c3c175d8752a37c4093a02ffe181acd5, type: 2}
+  m_audioClip: {fileID: 8300000, guid: 9689e677aef11848116d82277d63f747, type: 3}
+  m_Resource: {fileID: 8300000, guid: 9689e677aef11848116d82277d63f747, type: 3}
   m_PlayOnAwake: 0
   m_Volume: 0.6
   m_Pitch: 1
@@ -17773,7 +17773,7 @@ AudioSource:
   Mute: 0
   Spatialize: 0
   SpatializePostEffects: 0
-  Priority: 128
+  Priority: 38
   DopplerLevel: 1
   MinDistance: 1
   MaxDistance: 500
@@ -24889,7 +24889,7 @@ AudioSource:
   m_GameObject: {fileID: 1852557600}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: 24300052, guid: c3c175d8752a37c4093a02ffe181acd5, type: 2}
   m_audioClip: {fileID: 8300000, guid: 5303c63c1654aa944b531fcae977539b, type: 3}
   m_Resource: {fileID: 8300000, guid: 5303c63c1654aa944b531fcae977539b, type: 3}
   m_PlayOnAwake: 0
@@ -24899,7 +24899,7 @@ AudioSource:
   Mute: 0
   Spatialize: 0
   SpatializePostEffects: 0
-  Priority: 128
+  Priority: 45
   DopplerLevel: 1
   MinDistance: 1
   MaxDistance: 500

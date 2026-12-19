@@ -1,5 +1,6 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using RacingProject.Enemy;
+using RacingProject.Effects;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.Audio;
@@ -35,6 +36,7 @@ namespace RacingProject.Props
         [Header("Звук")]
         [SerializeField] private AudioMixerGroup output;
         [SerializeField] private AudioClip horn;
+        [SerializeField] private AudioMixerGroup hornOutput;
         [SerializeField] private AudioClip passLoop;
 
         public static ElectricTrain Instance { get; private set; }
@@ -56,6 +58,7 @@ namespace RacingProject.Props
         private AudioSource[] hornSources;
         private readonly HashSet<Object> hitNow = new HashSet<Object>();
         private readonly Collider[] overlap = new Collider[32];
+        private RailAtmosphere atmosphere;
 
         private void Awake()
         {
@@ -74,11 +77,28 @@ namespace RacingProject.Props
                 }
                 cars[i].gameObject.SetActive(false);
             }
+            if (cars.Length > 0 && track.Length >= 2 && step > .001f)
+                atmosphere = RailAtmosphere.Attach(this, cars);
+        }
+
+        internal float VisualSpeed => Mathf.Abs(speed);
+
+        internal Vector3 VisualTravel(Transform car, int i)
+        {
+            return car.forward * (speed * direction * (i == cars.Length - 1 ? -1f : 1f));
+        }
+
+        internal void VisualFrame(float s, out Vector3 position, out Vector3 forward)
+        {
+            position = Sample(s);
+            forward = (Sample(s + 1.4f) - Sample(s - 1.4f)).normalized;
+            if (forward.sqrMagnitude < .01f) forward = Vector3.forward;
         }
 
         public override void OnDestroy()
         {
             if (Instance == this) Instance = null;
+            if (atmosphere) Destroy(atmosphere);
             base.OnDestroy();
         }
 
@@ -240,7 +260,9 @@ namespace RacingProject.Props
             go.transform.SetParent(parent, false);
             go.transform.localPosition = Vector3.up * 3f + Vector3.forward * 18f;
             AudioSource source = go.AddComponent<AudioSource>();
-            source.outputAudioMixerGroup = output;
+            source.outputAudioMixerGroup = !loop && hornOutput != null ? hornOutput : output;
+            source.priority = loop ? 132 : 34;
+            source.bypassListenerEffects = !loop;
             source.clip = clip;
             source.loop = loop;
             source.spatialBlend = 1f;

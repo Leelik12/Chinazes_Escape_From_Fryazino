@@ -53,6 +53,8 @@ namespace RacingProject.Audio
             var source = go.AddComponent<AudioSource>();
             source.clip = clip;
             source.loop = true;
+            source.playOnAwake = false;
+            source.priority = name == "Heartbeat" ? 65 : 158;
             source.volume = 0f;
             source.spatialBlend = 0f;
             source.outputAudioMixerGroup = output;
@@ -65,7 +67,8 @@ namespace RacingProject.Audio
             // Скорость по перемещению: одинаково у хоста и у напарника, у которого машина кинематическая
             if (dt > 0f)
             {
-                float measured = (transform.position - lastPosition).magnitude / dt * 3.6f;
+                float moved = (transform.position - lastPosition).magnitude;
+                float measured = moved < 8f ? Mathf.Min(moved / dt * 3.6f, 340f) : 0f;
                 speed = Mathf.Lerp(speed, measured, 1f - Mathf.Exp(-4f * dt));
             }
             lastPosition = transform.position;
@@ -75,14 +78,14 @@ namespace RacingProject.Audio
                 float k = Mathf.Clamp01(Mathf.InverseLerp(windStartSpeed, windFullSpeed, speed));
                 float role = LocalPlayerRole.Current == PlayerRole.Gunner ? gunnerWind
                     : LocalPlayerRole.Current == PlayerRole.Driver ? driverWind : 1f;
-                SetLoop(wind, windVolume * role * k * k, Mathf.Lerp(0.85f, 1.3f, k));
+                SetLoop(wind, (LocalPlayerRole.Current == PlayerRole.None ? 0f : windVolume) * role * k * k, Mathf.Lerp(0.85f, 1.3f, k));
             }
 
             if (heartbeat != null && health != null)
             {
                 float hp = health.MaxHealth > 0 ? (float)health.CurrentHealth / health.MaxHealth : 1f;
                 float danger = health.IsDead || LocalPlayerRole.Current == PlayerRole.None ? 0f
-                    : Mathf.Clamp01(1f - hp / heartbeatHealth);
+                    : Mathf.Clamp01(1f - hp / Mathf.Max(.001f, heartbeatHealth));
                 // Чем меньше здоровья, тем громче и чаще
                 SetLoop(heartbeat, heartbeatVolume * Mathf.Sqrt(danger), Mathf.Lerp(0.95f, 1.25f, danger));
             }
@@ -112,7 +115,7 @@ namespace RacingProject.Audio
         {
             source.volume = Mathf.MoveTowards(source.volume, volume, Time.deltaTime * 2f);
             source.pitch = pitch;
-            if (source.volume > 0.001f && !source.isPlaying) source.Play();
+            if (source.volume > 0.001f && !source.isPlaying && !AudioListener.pause) source.Play();
             else if (source.volume <= 0.001f && source.isPlaying) source.Stop();
         }
     }

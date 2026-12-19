@@ -20,7 +20,9 @@ namespace RacingProject.Car
         void Start()
         {
             // Если музыка уже играет или треков нет — блокируем повторный запуск
-            if (MusicAlreadyStarted || fireTracks == null || fireTracks.Length == 0)
+            if (audioSource == null) return;
+            playlist = fireTracks?.Where(clip => clip != null).ToList() ?? new List<AudioClip>();
+            if (MusicAlreadyStarted || playlist.Count == 0)
             {
                 audioSource.enabled = false;
                 return;
@@ -31,7 +33,6 @@ namespace RacingProject.Car
             ownsMusic = true;
             audioSource.enabled = true;
 
-            playlist = fireTracks.ToList();
             if (shuffleMode)
                 ShufflePlaylist();
 
@@ -47,7 +48,7 @@ namespace RacingProject.Car
 
         void Update()
         {
-            if (!audioSource.enabled) return;
+            if (audioSource == null || !audioSource.enabled || !ownsMusic || AudioListener.pause) return;
 
             if (!audioSource.isPlaying)
                 PlayNextTrack();

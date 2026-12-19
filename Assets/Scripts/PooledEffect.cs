@@ -20,8 +20,9 @@ namespace RacingProject
             gameObject.SetActive(true);
             foreach (var ps in particles)
             {
-                ps.Clear(true);
-                ps.Play(true);
+                // Children are already in this array; operate on each exactly once.
+                ps.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+                ps.Play(false);
             }
 
             CancelInvoke(nameof(Release));

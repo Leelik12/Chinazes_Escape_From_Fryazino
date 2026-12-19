@@ -27,6 +27,15 @@ namespace RacingProject.Audio
 
         private CarDeformation deformation;
         private AudioSource scrapeSource;
+        private Vector3 heldSidePoint;
+        private float sideGain;
+        private float defaultMinDistance;
+
+        private void Start()
+        {
+            if (deformation != null && deformation.IsCrewCar)
+                gameObject.AddComponent<SideContactVfx>().Bind(deformation);
+        }
 
         private void Awake()
         {
@@ -38,9 +47,12 @@ namespace RacingProject.Audio
                 scrapeSource = go.AddComponent<AudioSource>();
                 scrapeSource.clip = scrapeClip;
                 scrapeSource.loop = true;
+                scrapeSource.playOnAwake = false;
                 scrapeSource.volume = 0f;
                 scrapeSource.spatialBlend = 1f;
-                scrapeSource.minDistance = 5f;
+                defaultMinDistance = 5f;
+                scrapeSource.minDistance = defaultMinDistance;
+                scrapeSource.priority = 142;
                 scrapeSource.maxDistance = 80f;
                 scrapeSource.dopplerLevel = 0f;
                 scrapeSource.outputAudioMixerGroup = output;
@@ -59,13 +71,31 @@ namespace RacingProject.Audio
             if (deformation == null) return;
             deformation.Impacted -= OnImpacted;
             deformation.PartsDetached -= OnPartsDetached;
+            if (scrapeSource != null)
+            {
+                scrapeSource.Stop();
+                scrapeSource.volume = 0f;
+            }
+            sideGain = 0f;
         }
 
         private void Update()
         {
-            if (scrapeSource == null) return;
-            float scrape = deformation.Scrape01;
-            scrapeSource.volume = Mathf.MoveTowards(scrapeSource.volume, scrapeVolume * Mathf.Sqrt(scrape), Time.deltaTime * 4f);
+            if (scrapeSource == null || AudioListener.pause) return;
+            float dt = Time.deltaTime;
+            bool side = deformation.TryGetSideContact(out Vector3 point, out _, out _, out float strength);
+            if (side)
+            {
+                var next = transform.InverseTransformPoint(point);
+                heldSidePoint = sideGain <= 0.005f || heldSidePoint.x * next.x < 0f
+                    ? next : Vector3.Lerp(heldSidePoint, next, 1f - Mathf.Exp(-dt * 24f));
+            }
+            sideGain = Mathf.MoveTowards(sideGain, side ? 1f : 0f, dt * (side ? 14f : 5f));
+            scrapeSource.transform.localPosition = heldSidePoint * sideGain;
+            scrapeSource.minDistance = Mathf.Lerp(defaultMinDistance, 1.2f, sideGain);
+            scrapeSource.priority = sideGain > 0.2f ? 78 : 142;
+            float scrape = Mathf.Max(deformation.Scrape01, side ? strength * 0.82f : 0f);
+            scrapeSource.volume = Mathf.MoveTowards(scrapeSource.volume, scrapeVolume * Mathf.Sqrt(scrape), dt * 4f);
             scrapeSource.pitch = Mathf.Lerp(0.8f, 1.2f, scrape);
             // Петля крутится, только пока слышна: так она каждый раз начинается с нового места
             if (scrapeSource.volume > 0.001f && !scrapeSource.isPlaying)

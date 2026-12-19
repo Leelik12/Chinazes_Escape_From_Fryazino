@@ -27,36 +27,32 @@ namespace RacingProject.Effects
         private float nitroWeight;
         private float healthWeight;
         private float flash;
+        private ChromaticAberration fringe;
         private MotionBlur motionBlur;
         private LensDistortion lens;
 
         private void Awake()
         {
             VolumeProfile nitroProfile = ScriptableObject.CreateInstance<VolumeProfile>();
-            var aberration = nitroProfile.Add<ChromaticAberration>(true);
-            aberration.intensity.value = 0.65f;
-            motionBlur = nitroProfile.Add<MotionBlur>(true);
-            motionBlur.intensity.value = 0.45f;
-            motionBlur.quality.value = MotionBlurQuality.Medium;
-            lens = nitroProfile.Add<LensDistortion>(true);
-            lens.intensity.value = -0.18f;
-            lens.scale.value = 1f;
+            // Override only the intended controls. Do not silently reset the night grade / base exposure.
+            fringe = nitroProfile.Add<ChromaticAberration>(false);
+            fringe.intensity.Override(.095f);
+            motionBlur = nitroProfile.Add<MotionBlur>(false);
+            motionBlur.intensity.Override(.105f);
+            motionBlur.quality.Override(MotionBlurQuality.Low);
+            lens = nitroProfile.Add<LensDistortion>(false);
+            lens.intensity.Override(-.043f);
+            lens.scale.Override(1f);
 
             VolumeProfile healthProfile = ScriptableObject.CreateInstance<VolumeProfile>();
-            var colors = healthProfile.Add<ColorAdjustments>(true);
-            colors.saturation.value = -65f;
-            colors.contrast.value = 12f;
-            var vignette = healthProfile.Add<Vignette>(true);
-            vignette.color.value = new Color(0.45f, 0f, 0f);
-            vignette.intensity.value = 0.45f;
-            vignette.smoothness.value = 0.6f;
+            var colors = healthProfile.Add<ColorAdjustments>(false);
+            colors.saturation.Override(-21f);
+            // DamageFlash owns the damage vignette. Two global vignette overrides fight by priority.
 
             VolumeProfile flashProfile = ScriptableObject.CreateInstance<VolumeProfile>();
-            var flashColors = flashProfile.Add<ColorAdjustments>(true);
-            flashColors.postExposure.value = 2.2f;
-            flashColors.saturation.value = -40f;
-            var flashBloom = flashProfile.Add<Bloom>(true);
-            flashBloom.intensity.value = 4f;
+            var flashColors = flashProfile.Add<ColorAdjustments>(false);
+            flashColors.postExposure.Override(.42f);
+            // Keep the scene bloom settings (especially its threshold) under all three event volumes.
 
             profiles = new[] { nitroProfile, healthProfile, flashProfile };
             nitroVolume = CreateVolume("NitroFx", nitroProfile, 50f);
@@ -77,11 +73,18 @@ namespace RacingProject.Effects
         }
 
         private void OnEnable() => ListenerEffects.NearExplosion += OnNearExplosion;
-        private void OnDisable() => ListenerEffects.NearExplosion -= OnNearExplosion;
+        private void OnDisable()
+        {
+            ListenerEffects.NearExplosion -= OnNearExplosion;
+            if(nitroVolume)nitroVolume.weight=0f;
+            if(healthVolume)healthVolume.weight=0f;
+            if(flashVolume)flashVolume.weight=0f;
+            flash=healthWeight=nitroWeight=0f;
+        }
 
         private void OnNearExplosion(float strength)
         {
-            flash = Mathf.Max(flash, strength);
+            flash = Mathf.Max(flash, Mathf.Clamp01(strength));
         }
 
         private void Update()
@@ -89,8 +92,10 @@ namespace RacingProject.Effects
             float dt = Time.deltaTime;
             bool vr = ViewModeService.IsVR;
             float scale = vr ? vrScale : 1f;
-            motionBlur.active = !vr;
-            lens.active = !vr;
+            bool optics = !vr && Network.LocalPlayerRole.Current != Network.PlayerRole.Gunner;
+            fringe.active = optics;
+            motionBlur.active = optics;
+            lens.active = optics;
 
             bool boosting = nitro != null && nitro.Boosting;
             nitroWeight = Mathf.MoveTowards(nitroWeight, boosting ? 1f : 0f, dt * (boosting ? 3f : 1.5f));
@@ -102,7 +107,7 @@ namespace RacingProject.Effects
 
             flash = Mathf.MoveTowards(flash, 0f, dt * 2.5f);
 
-            nitroVolume.weight = nitroWeight * scale;
+            nitroVolume.weight = optics ? nitroWeight * (1f - .55f * healthWeight) : 0f;
             healthVolume.weight = healthWeight * scale;
             // Вспышка гаснет быстрее, чем нарастает глухота: короткий удар по глазам
             flashVolume.weight = flash * flash * scale;

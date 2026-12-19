@@ -28,9 +28,69 @@ namespace RacingProject.Hud
         }
 
         private readonly List<Arrow> arrows = new List<Arrow>();
-        private readonly List<EnemyCarController> enemies = new List<EnemyCarController>();
+        private struct Threat
+        {
+            public EnemyCarController Driver;
+            public EnemyHealth Health;
+        }
+
+        private readonly List<Threat> enemies = new List<Threat>();
         private float nextScan;
         private Texture2D arrowTexture;
+        private PlayerHealth crewCar;
+        private Vector3 incomingSource;
+        private float incomingTime = float.NegativeInfinity;
+        private static OffscreenEnemyIndicators local;
+        private CrewPursuitLatch pursuit;
+        private int pursuitScene = -1;
+
+        // A confirmed distance break, not a visibility test. Occlusion cannot announce a release.
+        internal static bool CrewChased => local != null && local.pursuit.Chasing;
+        internal static bool CrewReleased => local != null && local.pursuit.Released(Time.time);
+
+        internal static bool TryIncomingCue(out int sector, out float strength)
+        {
+            sector = 0;
+            strength = 0f;
+            if (local == null || local.crewCar == null || local.crewCar.IsDead ||
+                !LocalPlayerRole.Controls(PlayerRole.Driver) || DeathReplay.Active) return false;
+            float age = Time.time - local.incomingTime;
+            if (age < 0f || age >= 1.24f) return false;
+            Vector3 direction = local.crewCar.transform.InverseTransformDirection(
+                local.incomingSource - local.crewCar.transform.position);
+            if (direction.x * direction.x + direction.z * direction.z < 0.25f) return false;
+            sector = Mathf.Abs(direction.x) > Mathf.Abs(direction.z) ? (direction.x > 0f ? 1 : 3)
+                : (direction.z > 0f ? 0 : 2);
+            strength = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.82f, 1.24f, age));
+            return true;
+        }
+
+        private void OnEnable() => local = this;
+
+        private void OnDisable()
+        {
+            if (crewCar != null) crewCar.DamageFrom -= OnIncoming;
+            crewCar = null;
+            if (local == this) local = null;
+            ResetTracking();
+        }
+
+        private void OnIncoming(Vector3 worldPoint)
+        {
+            if (!LocalPlayerRole.Controls(PlayerRole.Driver)) return;
+            incomingSource = worldPoint;
+            incomingTime = Time.time;
+        }
+
+        private void ResetTracking()
+        {
+            incomingTime = float.NegativeInfinity;
+            nextScan = 0f;
+            pursuitScene = -1;
+            pursuit = default;
+            enemies.Clear();
+            arrows.Clear();
+        }
 
         private void Awake()
         {
@@ -89,35 +149,87 @@ namespace RacingProject.Hud
         private void Update()
         {
             arrows.Clear();
-            if (ViewModeService.IsVR || LocalPlayerRole.Current == PlayerRole.None || DeathReplay.Active) return;
-            AudioListener listener = ActiveListener.Current;
-            Camera cam = listener != null ? listener.GetComponent<Camera>() : null;
-            if (cam == null) cam = Camera.main;
-            if (cam == null) return;
+            if (LocalPlayerRole.Current == PlayerRole.None || DeathReplay.Active)
+            {
+                ResetTracking();
+                return;
+            }
 
             if (Time.unscaledTime >= nextScan)
             {
                 nextScan = Time.unscaledTime + 0.5f;
+                if (crewCar == null || !crewCar.isActiveAndEnabled)
+                {
+                    if (crewCar != null) crewCar.DamageFrom -= OnIncoming;
+                    crewCar = FindFirstObjectByType<PlayerHealth>();
+                    if (crewCar != null) crewCar.DamageFrom += OnIncoming;
+                }
                 enemies.Clear();
-                enemies.AddRange(FindObjectsByType<EnemyCarController>(FindObjectsSortMode.None));
+                foreach (EnemyCarController enemy in FindObjectsByType<EnemyCarController>(FindObjectsSortMode.None))
+                    if (enemy.TryGetComponent(out EnemyHealth health))
+                        enemies.Add(new Threat { Driver = enemy, Health = health });
             }
 
-            foreach (EnemyCarController enemy in enemies)
+            if (crewCar == null || crewCar.IsDead)
             {
-                if (enemy == null) continue;
-                EnemyHealth health = enemy.GetComponent<EnemyHealth>();
-                if (health != null && health.HealthFraction <= 0f) continue;
-                Vector3 target = enemy.transform.position + Vector3.up;
+                pursuit = default;
+                incomingTime = float.NegativeInfinity;
+                return;
+            }
+            int scene = crewCar.gameObject.scene.handle;
+            if (scene != pursuitScene)
+            {
+                pursuitScene = scene;
+                pursuit = default;
+            }
+
+            bool vr = ViewModeService.IsVR;
+            Camera cam = null;
+            if (!vr)
+            {
+                AudioListener listener = ActiveListener.Current;
+                cam = listener != null ? listener.GetComponent<Camera>() : null;
+                if (cam == null || !cam.isActiveAndEnabled) cam = Camera.main;
+            }
+
+            Vector3 carPosition = crewCar.transform.position;
+            float nearestSq = float.PositiveInfinity;
+            foreach (Threat enemy in enemies)
+            {
+                if (enemy.Driver == null || enemy.Health == null || !enemy.Health.IsSpawned ||
+                    enemy.Health.HealthFraction <= 0f || !enemy.Driver.isActiveAndEnabled ||
+                    enemy.Driver.gameObject.scene.handle != scene) continue;
+                Vector3 target = enemy.Driver.transform.position + Vector3.up;
+                nearestSq = Mathf.Min(nearestSq, Vector3.SqrMagnitude(carPosition - target));
+                if (cam == null) continue;
                 float distance = Vector3.Distance(cam.transform.position, target);
                 if (distance > maxDistance) continue;
-                bool boss = enemy.name.Contains("Boss");
+                bool boss = enemy.Driver.name.Contains("Boss");
                 float near = 1f - distance / maxDistance;
                 Color c = boss ? bossColor : color;
                 c.a *= Mathf.Lerp(0.45f, 1f, near);
                 AddArrow(cam, target, c, Mathf.Lerp(farSize, nearSize, near) * (boss ? 1.3f : 1f));
             }
 
-            // Точка задания волны (WaveObjectives) — на любом расстоянии, цветом её маяка
+            var artillery = ArtilleryStrikes.Instance;
+            pursuit.Step(Time.time, nearestSq, artillery != null && artillery.isActiveAndEnabled && artillery.Active);
+            if (cam == null) return;
+
+            // Driver-only source cue at a stable hull-relative edge. Not another omniscient enemy arrow.
+            if (TryIncomingCue(out int sector, out float emphasis))
+            {
+                Vector2 center = new Vector2(Screen.width, Screen.height) * 0.5f;
+                Vector2 direction = sector switch { 0 => Vector2.up, 1 => Vector2.right, 2 => Vector2.down, _ => Vector2.left };
+                Vector2 offset = Vector2.Scale(direction, center - Vector2.one * (edgeMargin + 24f));
+                arrows.Add(new Arrow
+                {
+                    position = center + new Vector2(offset.x, -offset.y),
+                    angle = sector * 90f,
+                    size = nearSize * 1.35f,
+                    color = new Color(1f, .32f, .18f, .94f * emphasis)
+                });
+            }
+
             WaveObjectives objectives = WaveObjectives.Instance;
             if (objectives != null && objectives.IsSpawned && objectives.Current != WaveObjectives.Kind.None)
             {
@@ -166,6 +278,34 @@ namespace RacingProject.Hud
             }
             GUI.matrix = saved;
             GUI.color = savedColor;
+        }
+    }
+
+    // Distances use the crew vehicle, not camera visibility. A follower behind a wall still
+    // counts. The larger exit radius and uninterrupted quiet interval reject false release.
+    internal struct CrewPursuitLatch
+    {
+        private bool chasing, clearing, hasRelease;
+        private float clearSince, releasedAt;
+        internal bool Chasing => chasing;
+        internal bool Released(float now) => hasRelease && !chasing && now - releasedAt < 2.4f;
+
+        internal void Step(float now, float nearestDistanceSq, bool activeDanger)
+        {
+            bool inRange = nearestDistanceSq <= (chasing ? 205f * 205f : 150f * 150f);
+            if (activeDanger || inRange)
+            {
+                chasing = true;
+                clearing = hasRelease = false;
+                return;
+            }
+            if (!chasing) return;
+            if (!clearing) { clearing = true; clearSince = now; }
+            if (now - clearSince < 5.5f) return;
+
+            chasing = clearing = false;
+            hasRelease = true;
+            releasedAt = now;
         }
     }
 }

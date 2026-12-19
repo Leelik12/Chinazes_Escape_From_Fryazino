@@ -2,6 +2,7 @@
 using RacingProject.Audio;
 using RacingProject.Car;
 using RacingProject.Network;
+using RacingProject.Effects;
 using UnityEngine;
 
 namespace RacingProject.Props
@@ -43,6 +44,7 @@ namespace RacingProject.Props
         public int Index { get; set; } = -1;
         public bool Broken { get; private set; }
         public float BreakSpeed => breakSpeed;
+        private float nextGateTap;
 
         private void OnEnable() => All.Add(this);
         private void OnDisable() => All.Remove(this);
@@ -72,7 +74,20 @@ namespace RacingProject.Props
             if (other == null || other.isKinematic || other.mass < MinBreakerMass) return;
             ContactPoint contact = collision.GetContact(0);
             float speed = Mathf.Abs(Vector3.Dot(collision.relativeVelocity, contact.normal));
-            if (speed < breakSpeed) return;
+            if (speed < breakSpeed)
+            {
+                if (speed >= 1.7f && Time.time >= nextGateTap && CityGateSwing.Matches(this))
+                {
+                    nextGateTap = Time.time + .62f;
+                    var gateCar = other.GetComponent<CarCrashDamage>();
+                    Vector3 drive = gateCar != null ? gateCar.LastVelocity : -collision.relativeVelocity;
+                    if (PropNetwork.Instance != null && Index >= 0)
+                        PropNetwork.Instance.GateTap(this, contact.point, drive, speed);
+                    else
+                        CityGateSwing.Tap(this, contact.point, drive, speed);
+                }
+                return;
+            }
 
             // Удар уже погасил скорость машины: возвращаем её долю, будто постройка не устояла
             CarCrashDamage crash = other.GetComponent<CarCrashDamage>();
@@ -89,6 +104,8 @@ namespace RacingProject.Props
         {
             if (Broken) return;
             Broken = true;
+            if (CityGateSwing.Matches(this) && (point - transform.position).sqrMagnitude < 30f)
+                CityStreetResponse.Glint(point, Vector3.up - velocity.normalized, 1.24f);
             foreach (Collider collider in GetComponentsInChildren<Collider>()) collider.enabled = false;
             foreach (Renderer renderer in GetComponentsInChildren<Renderer>()) renderer.enabled = false;
             CarColliders.Clear();

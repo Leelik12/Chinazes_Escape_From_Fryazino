@@ -132,7 +132,7 @@ namespace RacingProject.Hud
             achievementText.maxVisibleCharacters = 0;
             achievementStart = Time.time;
             achievementUntil = Time.time + 4.5f;
-            Play(cardPickSound);
+            SoundLibrary.Play2D(SoundLibrary.Sfx.AchievementUnlock, 0.75f);
             PlaceVrPanel(true);
         }
 
@@ -151,8 +151,10 @@ namespace RacingProject.Hud
 
         private void OnCardsOffered(List<RunUpgrades.Card> offered)
         {
+            bool presenting = cards.Count == 0 && offered.Count > 0;
             cards.Clear();
             cards.AddRange(offered);
+            if (presenting) SoundLibrary.Play2D(SoundLibrary.Sfx.CardsAvailable, 0.68f);
             choiceSent = false;
             cardsStart = Time.time;
             RebuildCards();

@@ -14,7 +14,7 @@ namespace RacingProject.Audio
         private const float FullDeafRadius = 6f;
         private const float RecoverTime = 2.6f;
         private const float OpenCutoff = 22000f;
-        private const float DeafCutoff = 450f;
+        private const float DeafCutoff = 2600f;
 
         private static ListenerEffects instance;
 
@@ -57,6 +57,7 @@ namespace RacingProject.Audio
             if (strength > 0.35f && before < 0.3f)
                 SoundLibrary.Play2D(SoundLibrary.Sfx.DeafRing, Mathf.Lerp(0.3f, 0.8f, strength));
 
+            if (strength > 0.2f) SoundLibrary.Focus(Mathf.Lerp(0.35f, 0.95f, strength));
             CameraShake(strength);
             NearExplosion?.Invoke(strength);
         }
@@ -78,7 +79,11 @@ namespace RacingProject.Audio
             // Слушатель сменился (VR-риг, камера меню) — фильтр переезжает на новый
             if (listener != filtered)
             {
-                if (filter != null) filter.cutoffFrequency = OpenCutoff;
+                if (filter != null)
+                {
+                    filter.cutoffFrequency = OpenCutoff;
+                    filter.enabled = false;
+                }
                 filtered = listener;
                 filter = null;
                 if (listener != null && !listener.TryGetComponent(out filter))
@@ -94,13 +99,12 @@ namespace RacingProject.Audio
                 filter.cutoffFrequency = Mathf.Lerp(OpenCutoff, DeafCutoff, Mathf.Pow(k, 0.35f));
                 filter.lowpassResonanceQ = 1f;
             }
-            AudioListener.volume = Mathf.Lerp(1f, 0.55f, deaf);
         }
 
         private void OnDestroy()
         {
             if (instance == this) instance = null;
-            AudioListener.volume = 1f;
+            if (filter != null) { filter.cutoffFrequency = OpenCutoff; filter.enabled = false; }
         }
     }
 }

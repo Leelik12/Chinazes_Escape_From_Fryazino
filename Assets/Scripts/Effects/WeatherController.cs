@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Audio;
 using RacingProject.Audio;
@@ -55,6 +55,8 @@ namespace RacingProject.Effects
         private readonly List<WetMaterial> wet = new List<WetMaterial>();
         // Погода сейчас: 0 — сухо, 1 — дождь, 2 — гроза (капли на стекле и дворники, WindshieldRain)
         public static int Current { get; private set; }
+        internal static float SurfaceWetness => WheelEffects.Wetness;
+        internal static float StormSheet { get; private set; }
         private int weather = -1;
         private float wetness;
         private AudioSource rainSource;
@@ -68,6 +70,19 @@ namespace RacingProject.Effects
         private float fogDensity;
         private readonly List<float> pendingThunder = new List<float>();
 
+        private RoadWeatherInk ink;
+        private CityFireInk fireInk;
+        private float appliedWet = -2f;
+        private bool wetBound;
+        private bool rainConfigured, lastVr, lastOutside;
+        private int lastBudgetWeather = -1;
+        private Vector3 previousEye;
+        private Vector3 rainWind;
+        private float nextWindSample;
+        private bool haveEye;
+        private readonly List<Renderer> changedRenderers = new List<Renderer>();
+        private readonly Dictionary<Material, Material> originals = new Dictionary<Material, Material>();
+
         private void Awake()
         {
             if (room == null) room = FindFirstObjectByType<RoomController>();
@@ -80,6 +95,9 @@ namespace RacingProject.Effects
             sceneAmbient = ambient;
             fogDensity = RenderSettings.fogDensity;
             FogZones.BaseDensity = fogDensity;
+            ink = gameObject.AddComponent<RoadWeatherInk>();
+            ink.Prepare(rain);
+            fireInk=gameObject.AddComponent<CityFireInk>();
             rainSource = CreateLoop("Rain", rainClip);
             roofSource = CreateLoop("RainRoof", roofClip);
             if (rain != null)
@@ -112,6 +130,7 @@ namespace RacingProject.Effects
                 if (source == null || map.ContainsKey(source)) continue;
                 var clone = new Material(source) { name = source.name + " (Wet)" };
                 map[source] = clone;
+                originals[clone] = source;
                 wet.Add(new WetMaterial
                 {
                     clone = clone,
@@ -134,8 +153,9 @@ namespace RacingProject.Effects
                         materials[i] = clone;
                         changed = true;
                     }
-                if (changed) renderer.sharedMaterials = materials;
+                if (changed) { renderer.sharedMaterials = materials; changedRenderers.Add(renderer); }
             }
+            wetBound = true;
         }
 
         private void Update()
@@ -145,7 +165,7 @@ namespace RacingProject.Effects
             {
                 weather = current;
                 Current = weather;
-                if (weather > 0 && wet.Count == 0) MakeWetClones();
+                if (weather > 0 && !wetBound) MakeWetClones();
                 nextLightning = Time.time + Random.Range(lightningInterval.x, lightningInterval.y) * 0.5f;
             }
 
@@ -154,23 +174,81 @@ namespace RacingProject.Effects
             float target = weather > 0 ? 1f : 0f;
             wetness = Time.timeSinceLevelLoad < 3f ? target : Mathf.MoveTowards(wetness, target, dt / 30f);
             WheelEffects.Wetness = wetness;
-            ApplyWet();
-
-            if (rain != null)
+            if (wetBound && (Mathf.Abs(wetness - appliedWet) > .003f ||
+                ((wetness <= 0f || wetness >= 1f) && wetness != appliedWet)))
             {
-                Vector3 eye = ActiveListener.Position;
-                rain.transform.position = eye + Vector3.up * 12f;
-                var emission = rain.emission;
-                emission.rateOverTime = weather == 2 ? stormRate : weather == 1 ? rainRate : 0f;
+                ApplyWet();
+                appliedWet = wetness;
             }
 
-            float hatch = LocalPlayerRole.Current == PlayerRole.Gunner ? 1f : 0.45f;
-            SetLoop(rainSource, weather > 0 ? rainVolume * (weather == 2 ? 1f : 0.75f) * Mathf.Lerp(0.7f, 1f, hatch) : 0f);
-            // По крыше стучит громче всего в салоне у водителя
-            SetLoop(roofSource, weather > 0 && LocalPlayerRole.Current != PlayerRole.None ? roofVolume * Mathf.Lerp(1f, 0.55f, hatch) : 0f);
+            var listener = ActiveListener.Current;
+            Transform eye = listener != null ? listener.transform : null;
+            bool outside = eye && !FogZones.Underwater && !RacingProject.Management.BunkerAmbience.OwnsAmbient;
+            bool vr = RacingProject.Management.ViewModeService.IsVR;
+            if (rain != null)
+            {
+                if (!rainConfigured || lastVr != vr || weather != lastBudgetWeather || outside != lastOutside)
+                {
+                    ConfigureRain(vr, outside);
+                    rainConfigured = true; lastVr = vr; lastOutside = outside; lastBudgetWeather = weather;
+                    nextWindSample = 0f;
+                }
+                if (outside && weather > 0)
+                {
+                    ApplyWind();
+                    Vector3 origin = eye.position;
+                    Vector3 delta = haveEye ? origin - previousEye : Vector3.zero;
+                    if (delta.sqrMagnitude > 55f * 55f) { rain.Clear(); delta = Vector3.zero; }
+                    // Lead the shallow rain cell while driving fast. World-space droplets do not follow the head.
+                    Vector3 lead = Vector3.ClampMagnitude(Vector3.ProjectOnPlane(delta,Vector3.up) / Mathf.Max(.001f,dt) * .32f, 18f);
+                    rain.transform.position = origin + lead + Vector3.up * 10f;
+                    previousEye = origin; haveEye = true;
+                }
+                else haveEye = false;
+            }
+            UpdateStorm(dt, outside, vr);
+            if (ink) ink.Sample(eye, weather, dt, rainWind);
 
-            RenderSettings.fogDensity = fogDensity * Mathf.Lerp(1f, rainFogMultiplier, wetness) * FogZones.DensityMultiplier;
-            UpdateStorm(dt);
+            float cover = ink ? ink.ShelterCoverage : 0f;
+            float hatch = LocalPlayerRole.Current == PlayerRole.Gunner ? 1f : 0.45f;
+            SetLoop(rainSource, weather > 0 ? rainVolume * (weather == 2 ? 1f : 0.75f) * Mathf.Lerp(0.7f, 1f, hatch) * Mathf.Lerp(1f, .56f, cover) : 0f);
+            // По крыше стучит громче всего в салоне у водителя
+            SetLoop(roofSource, weather > 0 && LocalPlayerRole.Current != PlayerRole.None ? roofVolume * Mathf.Lerp(1f, 0.55f, hatch) * Mathf.Lerp(1f, .19f, cover) : 0f);
+
+            RenderSettings.fogDensity = fogDensity * Mathf.Lerp(1f, Mathf.Min(rainFogMultiplier, vr ? 1.08f : 1.16f), wetness) * FogZones.DensityMultiplier;
+        }
+
+        private void ApplyWind()
+        {
+            if (Time.time < nextWindSample) return;
+            nextWindSample = Time.time + .085f;
+            float gust = .76f + .24f * Mathf.Sin(Time.time * 1.33f) + .11f * Mathf.Sin(Time.time * 3.08f + .65f);
+            rainWind = weather == 2 ? new Vector3(-7.3f * gust, 0f, 3.4f * gust) : new Vector3(-3.1f * gust, 0f, 1.15f);
+            var wind = rain.velocityOverLifetime;
+            wind.x = rainWind.x; wind.y = 0f; wind.z = rainWind.z;
+        }
+
+        private void ConfigureRain(bool vr, bool outside)
+        {
+            var main = rain.main;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = vr ? 880 : 1700;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(.67f,.98f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(18f,25f);
+            main.startSize = new ParticleSystem.MinMaxCurve(.027f,.051f);
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(.46f,.58f,.72f,.28f), new Color(.75f,.84f,.96f,.53f));
+            var shape = rain.shape;
+            shape.scale = new Vector3(vr ? 29f : 37f, vr ? 29f : 37f,.5f);
+            var wind = rain.velocityOverLifetime;
+            wind.enabled=true;wind.space=ParticleSystemSimulationSpace.World;
+            wind.x = 0f; wind.y = 0f; wind.z = 0f;
+            var emission = rain.emission;
+            float limit = weather == 2 ? (vr ? 830f : 1630f) : (vr ? 465f : 930f);
+            float want = weather==2 ? stormRate : weather==1 ? rainRate : 0f;
+            emission.rateOverTime = outside ? Mathf.Min(Mathf.Max(0f,want),limit) : 0f;
+            if(want>0f && outside) { if(!rain.isPlaying)rain.Play(); }
+            else rain.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
         }
 
         private void ApplyWet()
@@ -196,12 +274,13 @@ namespace RacingProject.Effects
             }
         }
 
-        private void UpdateStorm(float dt)
+        private void UpdateStorm(float dt, bool outside, bool vr)
         {
             if (weather == 2 && Time.time >= nextLightning)
             {
                 nextLightning = Time.time + Random.Range(lightningInterval.x, lightningInterval.y);
                 flash = 1f;
+                if (outside && ink) ink.Strike(ActiveListener.Position);
                 // Гром — через 0,4–3 с, как от разряда в 150–1000 м
                 pendingThunder.Add(Time.time + Random.Range(0.4f, 3f));
             }
@@ -212,16 +291,23 @@ namespace RacingProject.Effects
                 SoundLibrary.Play2D(SoundLibrary.Sfx.Thunder, Random.Range(0.6f, 1f), Random.Range(0.9f, 1.05f));
             }
 
-            // Разряд мерцает: два-три всплеска за четверть секунды
-            flash = Mathf.MoveTowards(flash, 0f, dt * 3f);
-            float flicker = flash > 0f ? flash * (0.55f + 0.45f * Mathf.Sin(Time.time * 70f)) : 0f;
+            // Single cloud pulse, no post/exposure flash. The existing directional light
+            // catches lit roof planes and wet specular; the fill barely moves.
+            flash = weather == 2 ? Mathf.MoveTowards(flash, 0f, dt * 2.5f) : 0f;
+            float t = 1f - flash;
+            float attack = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, .23f, t));
+            float release = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.23f, 1f, t));
+            StormSheet = outside ? attack * release : 0f;
+            float lift = Mathf.Lerp(.18f, .43f, TimeOfDay.Night);
+            if (vr) lift *= .36f;
             if (sun != null)
             {
-                sun.intensity = Mathf.Lerp(sunIntensity, lightningIntensity, flicker);
-                sun.color = Color.Lerp(sunColor, lightningColor, flicker);
+                float headroom = Mathf.Max(0f, lightningIntensity - sunIntensity);
+                sun.intensity = sunIntensity + Mathf.Min(lift, headroom) * StormSheet;
+                sun.color = Color.Lerp(sunColor, lightningColor, StormSheet * (vr ? .12f : .32f));
             }
             if (!RacingProject.Management.BunkerAmbience.OwnsAmbient)
-                RenderSettings.ambientLight = Color.Lerp(ambient, ambient * 2.2f, flicker);
+                RenderSettings.ambientLight = ambient * (1f + StormSheet * (vr ? .025f : .071f));
         }
 
         // Свет без молний — его меняет время суток (TimeOfDay); вспышки грозы идут поверх него
@@ -249,8 +335,22 @@ namespace RacingProject.Effects
         {
             WheelEffects.Wetness = 0f;
             Current = 0;
+            StormSheet = 0f;
+            if (sun) { sun.intensity = sunIntensity; sun.color = sunColor; }
+            foreach (Renderer r in changedRenderers)
+            {
+                if (!r) continue;
+                var slots = r.sharedMaterials;
+                bool changed = false;
+                for (int i=0;i<slots.Length;i++)
+                    if (slots[i] && originals.TryGetValue(slots[i],out Material source))
+                    {slots[i]=source;changed=true;}
+                if (changed) r.sharedMaterials=slots;
+            }
             foreach (WetMaterial material in wet)
                 if (material.clone != null) Destroy(material.clone);
+            if(ink) Destroy(ink);
+            if(fireInk) Destroy(fireInk);
             // Настройки освещения — свойства сцены, но в редакторе их лучше вернуть как были
             RenderSettings.ambientLight = sceneAmbient;
             RenderSettings.fogDensity = fogDensity;

@@ -363,9 +363,9 @@ AudioSource:
   m_GameObject: {fileID: 8758067267999789763}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: -1746091430128400195, guid: 5f10ca5facfeea64a86ed3e17cdcc886, type: 2}
-  m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 8300000, guid: 6cc999b4e2aaf7a4285dad004ace0798, type: 3}
+  OutputAudioMixerGroup: {fileID: 24300032, guid: c3c175d8752a37c4093a02ffe181acd5, type: 2}
+  m_audioClip: {fileID: 8300000, guid: 93bedfb49fe582940be4dfc4f1bfb8ec, type: 3}
+  m_Resource: {fileID: 8300000, guid: 93bedfb49fe582940be4dfc4f1bfb8ec, type: 3}
   m_PlayOnAwake: 0
   m_Volume: 0.7
   m_Pitch: 1
@@ -373,7 +373,7 @@ AudioSource:
   Mute: 0
   Spatialize: 0
   SpatializePostEffects: 0
-  Priority: 128
+  Priority: 96
   DopplerLevel: 1
   MinDistance: 0.5
   MaxDistance: 10
@@ -1021,7 +1021,7 @@ MonoBehaviour:
   muzzleLight: {fileID: 6882718936322355319}
   lightDuration: 0.05
   audioSource: {fileID: 6646660256364381031}
-  shotSound: {fileID: 8300000, guid: 223a553ee0bd6b741aa726d8738e7a46, type: 3}
+  shotSound: {fileID: 8300000, guid: 93bedfb49fe582940be4dfc4f1bfb8ec, type: 3}
   hitEffectPrefabDust: {fileID: 7696382627074872733, guid: b480801021ed3124199b46408fbeceb5, type: 3}
   hitEffectPrefabSparks: {fileID: 6681638757615295765, guid: d193c6b047ee13d48ae2176875362613, type: 3}
   hitEffectLifetime: 100

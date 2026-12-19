@@ -46,6 +46,7 @@ namespace RacingProject.Audio
         private float[] levels;
         private AudioSource stinger;
         private bool started;
+        private bool requestedScore;
         private bool magnitolaOn;
         private float master;
         private float intensity;
@@ -109,6 +110,7 @@ namespace RacingProject.Audio
             {
                 magnitolaOn = !magnitolaOn;
                 PlayerPrefs.SetInt(MagnitolaPref, magnitolaOn ? 1 : 0);
+                SoundLibrary.Play2D(magnitolaOn ? SoundLibrary.Sfx.RadioTuneOn : SoundLibrary.Sfx.RadioTuneOff, 0.65f);
             }
             ApplyMagnitola(inRound);
 
@@ -129,7 +131,7 @@ namespace RacingProject.Audio
             levels[3] = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.6f, 0.85f, i));
             levels[4] = bossLevel;
             for (int k = 0; k < layers.Length; k++)
-                layers[k].volume = levels[k] * master * volume;
+                layers[k].volume = levels[k] * master * volume * 0.78f;
         }
 
         // Накал: враги рядом с машиной, урон, налёт; на передышке — ноль; босс держит накал высоким
@@ -160,12 +162,22 @@ namespace RacingProject.Audio
         // Все слои с одного и того же отсчёта звуковой карты — такты совпадают
         private void StartLayers()
         {
+            if (!requestedScore)
+            {
+                requestedScore = true;
+                foreach (AudioSource layer in layers)
+                    if (layer.clip != null && layer.clip.loadState == AudioDataLoadState.Unloaded)
+                        layer.clip.LoadAudioData();
+            }
+            foreach (AudioSource layer in layers)
+                if (layer.clip != null && layer.clip.loadState == AudioDataLoadState.Loading)
+                    return;
             started = true;
-            double at = AudioSettings.dspTime + 0.2;
+            double at = AudioSettings.dspTime + 0.25;
             foreach (AudioSource layer in layers)
             {
                 layer.volume = 0f;
-                if (layer.clip != null) layer.PlayScheduled(at);
+                if (layer.clip != null && layer.clip.loadState == AudioDataLoadState.Loaded) layer.PlayScheduled(at);
             }
         }
 
@@ -198,6 +210,8 @@ namespace RacingProject.Audio
             AudioSource source = go.AddComponent<AudioSource>();
             source.playOnAwake = false;
             source.spatialBlend = 0f;
+            source.priority = 174;
+            source.bypassListenerEffects = true;
             source.outputAudioMixerGroup = output;
             source.volume = 0f;
             source.ignoreListenerPause = false;

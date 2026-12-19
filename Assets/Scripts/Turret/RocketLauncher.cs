@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using RacingProject.Audio;
+using System.Collections.Generic;
 using TMPro;
 using Unity.Netcode;
 using UnityEngine;
@@ -116,10 +117,15 @@ namespace RacingProject.Turret
                 pressed = Mouse.current != null && Mouse.current.rightButton.isPressed;
             else
                 pressed = gun != null && gun.LeftTrigger.action != null && gun.LeftTrigger.action.ReadValue<float>() > 0.8f;
-            if (PauseMenu.BlocksInput) pressed = false;
             bool fire = pressed && !triggerHeld;
             triggerHeld = pressed;
-            if (!fire || !Ready || firePoint == null) return;
+            if (PauseMenu.BlocksInput || !fire) return;
+            if (HasLauncher && Ammo == 0)
+            {
+                SoundLibrary.Play2D(SoundLibrary.Sfx.LauncherEmpty, 0.78f);
+                return;
+            }
+            if (!Ready || firePoint == null) return;
 
             Vector3 direction = firePoint.forward;
             if (desktop)

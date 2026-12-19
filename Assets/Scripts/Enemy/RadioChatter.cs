@@ -1,4 +1,5 @@
-﻿using System.Collections;
+﻿using RacingProject.Audio;
+using System.Collections;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.Audio;
@@ -240,7 +241,11 @@ namespace RacingProject.Enemy
         // Щелчок тангенты, голос в эфире на время чтения строки, щелчок отпускания
         private IEnumerator Transmit(Speaker speaker, string text)
         {
-            voice.outputAudioMixerGroup = output;
+            if (voice == null) yield break;
+            if (output != null) voice.outputAudioMixerGroup = output;
+            voice.priority = 24;
+            voice.bypassListenerEffects = true;
+            SoundLibrary.Focus(1.05f);
             if (squelchIn != null) voice.PlayOneShot(squelchIn, 0.7f);
             yield return new WaitForSeconds(0.12f);
             AudioClip[] pool = speaker == Speaker.Intercept && interceptBabble.Length > 0 ? interceptBabble : babble;
@@ -249,6 +254,8 @@ namespace RacingProject.Enemy
             while (pool.Length > 0 && Time.time < end)
             {
                 AudioClip clip = pool[Random.Range(0, pool.Length)];
+                if (clip == null) break;
+                SoundLibrary.Focus(Mathf.Min(1.7f, clip.length));
                 voice.PlayOneShot(clip, 0.55f);
                 yield return new WaitForSeconds(Mathf.Min(clip.length, end - Time.time + 0.05f));
             }

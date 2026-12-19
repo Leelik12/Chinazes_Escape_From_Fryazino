@@ -231,6 +231,8 @@ namespace RacingProject.Enemy
             go.transform.position = position;
             AudioSource source = go.AddComponent<AudioSource>();
             source.outputAudioMixerGroup = output;
+            source.priority = 34;
+            source.bypassListenerEffects = true;
             source.clip = clip;
             source.volume = volume;
             source.pitch = pitch;

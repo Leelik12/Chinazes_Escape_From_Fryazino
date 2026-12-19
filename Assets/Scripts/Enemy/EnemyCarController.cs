@@ -144,6 +144,7 @@ namespace RacingProject.Enemy
         private Rigidbody rb;
         private Rigidbody targetBody;
         private EnemyHealth health;
+        private PursuerVisuals chaseArt;
         private float wheelBase = 3f;
         private float halfLength = 2.5f;
         private float halfWidth = 1f;
@@ -231,6 +232,7 @@ namespace RacingProject.Enemy
             RefreshTarget();
 
             MeasureCar();
+            chaseArt = PursuerVisuals.Bind(this, halfWidth, halfLength);
             progressAnchor = transform.position;
             // Машина падает на точку спавна и разгоняется с места — это не застревание
             stuckTimer = -StuckGrace;
@@ -294,6 +296,13 @@ namespace RacingProject.Enemy
                 // У клиента машину двигает NetworkTransform, здесь только колёса
                 AnimateRemoteWheels();
             }
+        }
+
+        private void OnCollisionEnter(Collision collision)
+        {
+            if (chaseArt == null || collision.contactCount == 0) return;
+            chaseArt.Bump(collision.collider, collision.GetContact(0).point, collision.relativeVelocity,
+                collision.relativeVelocity.magnitude);
         }
 
         private void HandleMovement()

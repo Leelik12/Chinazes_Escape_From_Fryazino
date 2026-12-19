@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Unity.Netcode;
+using RacingProject.Effects;
 
 namespace RacingProject.Props
 {
@@ -18,6 +19,7 @@ namespace RacingProject.Props
 
         private ExplosiveBarrel[] barrels;
         private BreakableProp[] breakables;
+        private float nextGateVisualSend;
         // Чтобы машина из нескольких коллайдеров получила урон от одного взрыва один раз
         private readonly HashSet<Object> damagedThisBlast = new HashSet<Object>();
 
@@ -44,6 +46,27 @@ namespace RacingProject.Props
                 BreakRpc(prop.Index, velocity, point);
             else
                 prop.Break(velocity, point);
+        }
+
+        internal void GateTap(BreakableProp gate, Vector3 point, Vector3 drive, float speed)
+        {
+            if (!CityGateSwing.Matches(gate) || !((point - gate.transform.position).sqrMagnitude < 35f) ||
+                !(speed >= 1.7f && speed <= 9f) || !(drive.sqrMagnitude > .025f && drive.sqrMagnitude < 10000f) ||
+                (IsSpawned && !IsServer)) return;
+            CityGateSwing.Tap(gate, point, drive, speed);
+            if (!IsSpawned || gate.Index < 0 || Time.time < nextGateVisualSend) return;
+            nextGateVisualSend = Time.time + .125f;
+            GateTapRpc(gate.Index, point, drive.normalized, speed);
+        }
+
+        [Rpc(SendTo.NotMe, Delivery = RpcDelivery.Unreliable)]
+        private void GateTapRpc(int index, Vector3 point, Vector3 direction, float speed, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId != NetworkManager.ServerClientId || index < 0 || index >= breakables.Length ||
+                !(speed >= 1.7f && speed <= 9f) || !(direction.sqrMagnitude >= .9f && direction.sqrMagnitude <= 1.1f)) return;
+            var gate = breakables[index];
+            if (!CityGateSwing.Matches(gate) || !((point - gate.transform.position).sqrMagnitude < 35f)) return;
+            CityGateSwing.Tap(gate, point, direction, speed);
         }
 
         [Rpc(SendTo.Everyone)]

@@ -95,33 +95,23 @@ namespace RacingProject.Car
             if (deformation == null) deformation = GetComponent<CarDeformation>();
             if (deformation == null) return;
             deformation.PartsDetached += OnPartsDetached;
-            deformation.Impacted += OnImpacted;
         }
 
         private void OnDisable()
         {
             if (deformation == null) return;
             deformation.PartsDetached -= OnPartsDetached;
-            deformation.Impacted -= OnImpacted;
         }
 
         private void OnPartsDetached(Vector3 point, int count, bool glass)
         {
             if (!glass) return;
-            foreach (Headlight h in headlights)
+            for (int i = 0; i < headlights.Length; ++i)
+            {
+                Headlight h = headlights[i];
                 if (h.light != null && !h.broken && Vector3.Distance(GlassPosition(h), point) < breakRadius)
-                {
-                    h.broken = true;
-                    h.flicker = 0.6f;
-                }
-        }
-
-        private void OnImpacted(Vector3 point, float speed)
-        {
-            if (speed < flickerSpeed) return;
-            foreach (Headlight h in headlights)
-                if (h.light != null && Vector3.Distance(GlassPosition(h), point) < flickerRadius)
-                    h.flicker = Mathf.Max(h.flicker, Mathf.Lerp(0.25f, 0.8f, Mathf.InverseLerp(flickerSpeed, 20f, speed)));
+                    Break(i);
+            }
         }
 
         private static Vector3 GlassPosition(Headlight h) => h.glow != null ? h.glow.position : h.light.transform.position;
@@ -135,17 +125,40 @@ namespace RacingProject.Car
             return h.light != null ? transform.InverseTransformPoint(GlassPosition(h)) : Vector3.zero;
         }
 
-        public void Break(int index)
+        private const float ExtinctionTime = .66f;
+
+        public void Break(int index, bool transient = true)
         {
             if (index < 0 || index >= headlights.Length || headlights[index].broken) return;
             headlights[index].broken = true;
-            headlights[index].flicker = 0.4f;
+            // A lamp that was already broken in an initial network snapshot is simply dark.
+            headlights[index].flicker = transient ? ExtinctionTime : 0f;
         }
 
         public void RepairAll()
         {
             foreach (Headlight h in headlights)
+            {
                 h.broken = false;
+                h.flicker = 0f;
+            }
+        }
+
+        internal static float Extinction(float elapsed)
+        {
+            // Three low-amplitude, eased afterglows at the lens, no fast noise, full-screen effect,
+            // camera change or change to the intensity of any sound headlight.
+            return DecayLobe(elapsed, 0f, .14f, .45f) +
+                DecayLobe(elapsed, .23f, .37f, .26f) +
+                DecayLobe(elapsed, .52f, .65f, .105f);
+        }
+
+        private static float DecayLobe(float x, float start, float end, float intensity)
+        {
+            if (x < start || x >= end) return 0f;
+            float t = Mathf.InverseLerp(start,end,x);
+            float attack = start == 0f ? 1f : Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(0f,.26f,t));
+            return intensity * attack * (1f - Mathf.SmoothStep(0f,1f,t));
         }
 
         private void Update()
@@ -157,18 +170,17 @@ namespace RacingProject.Car
                 if (h.light == null) continue;
                 // Мигание — неровное, как у контакта, который то есть, то нет
                 float on = h.broken ? 0f : 1f;
-                if (h.flicker > 0f)
+                if (h.broken && h.flicker > 0f)
                 {
-                    h.flicker -= Time.deltaTime;
-                    float noise = Mathf.PerlinNoise(Time.time * 25f, h.intensity);
-                    on = noise > 0.45f ? (h.broken ? 0.6f : 1f) : 0.05f;
+                    on = Extinction(ExtinctionTime - h.flicker);
+                    h.flicker = Mathf.Max(0f,h.flicker - Time.deltaTime);
                 }
                 h.light.intensity = h.intensity * on;
                 h.light.enabled = on > 0.01f;
                 if (h.glow != null)
                 {
                     h.glow.gameObject.SetActive(on > 0.01f);
-                    h.glow.localScale = h.glowScale * (1f + wetGlowGrow * wet);
+                    h.glow.localScale = h.glowScale * (1f + wetGlowGrow * wet) * (h.broken ? Mathf.Lerp(.38f,.76f,on) : 1f);
                 }
                 if (h.beam != null)
                 {

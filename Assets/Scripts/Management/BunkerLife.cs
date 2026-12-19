@@ -56,6 +56,9 @@ namespace RacingProject.Management
         private const int VoiceCount = 6;
         private readonly List<AudioSource> voices = new List<AudioSource>();
         private int nextVoice;
+        private Material dustStyle;
+        private Material originalDustStyle;
+        private ParticleSystemRenderer dustRenderer;
 
         private struct Throw
         {
@@ -82,6 +85,7 @@ namespace RacingProject.Management
             for (int i = 0; i < VoiceCount; i++)
                 voices.Add(Source("Voice", transform, 1f, 8f));
 
+            DressCeilingDust();
             baseIntensity = new float[dipLights.Length];
             flickers = new bool[dipLights.Length];
             for (int i = 0; i < dipLights.Length; i++)
@@ -93,6 +97,44 @@ namespace RacingProject.Management
             swayPhase = new Vector2[hangingLamps.Length];
             for (int i = 0; i < hangingLamps.Length; i++)
                 lampRest[i] = hangingLamps[i].localRotation;
+        }
+
+        private void DressCeilingDust()
+        {
+            if (dust != null)
+            {
+                var life = dust.colorOverLifetime;
+                life.enabled = true;
+                var fade = new Gradient();
+                fade.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(new Color(.82f, .73f, .59f), 1) },
+                    new[] { new GradientAlphaKey(.18f, 0), new GradientAlphaKey(.92f, .1f), new GradientAlphaKey(.52f, .46f), new GradientAlphaKey(0, 1) });
+                life.color = new ParticleSystem.MinMaxGradient(fade);
+            }
+            if (dustCloud == null || !dustCloud.TryGetComponent(out dustRenderer)) return;
+            var shader = Resources.Load<Shader>("Fx/CityFireInk");
+            var atlas = Resources.Load<Texture2D>("Fx/CityFireInkSoot");
+            if (shader == null || !shader.isSupported || atlas == null) return;
+            originalDustStyle = dustRenderer.sharedMaterial;
+            dustStyle = new Material(shader) { name = "Bunker plaster / suspended dust", hideFlags = HideFlags.DontSave };
+            dustStyle.SetTexture("_MainTex", atlas);
+            dustStyle.SetFloat("_Dust", 1f);
+            dustRenderer.sharedMaterial = dustStyle;
+            dustRenderer.maxParticleSize = .16f;
+            var sheet = dustCloud.textureSheetAnimation;
+            sheet.enabled = true;
+            sheet.mode = ParticleSystemAnimationMode.Grid;
+            sheet.numTilesX = sheet.numTilesY = 4;
+            sheet.animation = ParticleSystemAnimationType.WholeSheet;
+            sheet.timeMode = ParticleSystemAnimationTimeMode.Lifetime;
+            sheet.frameOverTime = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 0, 1, .998f));
+            sheet.cycleCount = 1;
+        }
+
+        private void OnDestroy()
+        {
+            if (dustStyle == null) return;
+            if (dustRenderer != null) dustRenderer.sharedMaterial = originalDustStyle;
+            Destroy(dustStyle);
         }
 
         private void OnEnable()

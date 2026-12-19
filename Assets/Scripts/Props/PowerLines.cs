@@ -334,6 +334,7 @@ namespace RacingProject.Props
                 {
                     pole.nextBurst = Time.time + Random.Range(0.08f, 0.7f);
                     if (pole.sparks != null) pole.sparks.Emit(Random.Range(8, 30));
+                    RacingProject.Effects.RoadWeatherInk.WireFlash(point);
                     if (pole.glow != null) pole.glow.intensity = Random.Range(3f, 9f);
                     if (arcCracks.Length > 0 && Random.value < 0.6f)
                         PlayAt(arcCracks[Random.Range(0, arcCracks.Length)], point, Random.Range(0.5f, 0.9f), 50f);

@@ -1,7 +1,8 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 using Unity.Netcode;
 using RacingProject.Audio;
+using RacingProject.Car;
 using RacingProject.Effects;
 using RacingProject.Enemy;
 
@@ -44,6 +45,8 @@ namespace RacingProject.Props
         private readonly Dictionary<Rigidbody, Entry> inside = new Dictionary<Rigidbody, Entry>();
         private readonly List<Rigidbody> removed = new List<Rigidbody>();
         private BoxCollider box;
+        private ParticleSystem entryFans;
+        private uint splashSeed = 0x103ff7d9u;
 
         public float Surface => box.bounds.max.y;
 
@@ -72,6 +75,7 @@ namespace RacingProject.Props
         {
             box = GetComponent<BoxCollider>();
             box.isTrigger = true;
+            splashSeed ^= unchecked((uint)GetInstanceID());
         }
 
         private void OnEnable() => volumes.Add(this);
@@ -80,6 +84,7 @@ namespace RacingProject.Props
         {
             volumes.Remove(this);
             inside.Clear();
+            if (entryFans != null) entryFans.Clear(false);
             if (volumes.Count == 0) FogZones.Underwater = false;
         }
 
@@ -114,7 +119,31 @@ namespace RacingProject.Props
             Vector3 point = new Vector3(body.position.x, Surface, body.position.z);
             float strength = Mathf.InverseLerp(1f, 20f, speed);
             SoundLibrary.Play(SoundLibrary.Sfx.Splash, point, Mathf.Lerp(0.35f, 1f, strength), Random.Range(0.9f, 1.05f));
-            if (splash != null)
+            var planar = Vector3.ProjectOnPlane(velocity,Vector3.up);
+            // Kinematic peers do not have a meaningful Rigidbody velocity on their first
+            // trigger. The same local wheel presentation has a short position-derived sample.
+            if (body.isKinematic && planar.sqrMagnitude < 1f && body.TryGetComponent(out WheelRoadArt wheels))
+                planar = Vector3.ProjectOnPlane(wheels.TravelVelocity,Vector3.up);
+            bool styled = false;
+            if (planar.sqrMagnitude >= splashMinSpeed*splashMinSpeed)
+            {
+                if (entryFans == null) entryFans = WheelRoadArt.MakeFan(transform,"Water entry fans");
+                if (entryFans != null)
+                {
+                    Vector3 forward=planar.normalized;
+                    Vector3 across=Vector3.Cross(Vector3.up,forward);
+                    float power=Mathf.InverseLerp(splashMinSpeed,22f,planar.magnitude);
+                    for (int side=-1;side<=1;side+=2)
+                    {
+                        Vector3 origin=box.ClosestPoint(point+forward*.42f+across*(side*.66f));
+                        origin.y=Surface+.046f;
+                        WheelRoadArt.Fan(entryFans,origin,Vector3.up,forward,across*side,power,ref splashSeed);
+                    }
+                    styled=true;
+                }
+            }
+
+            if (!styled && splash != null)
             {
                 splash.transform.position = point;
                 splash.Emit(Mathf.RoundToInt(Mathf.Lerp(20f, 90f, strength)));

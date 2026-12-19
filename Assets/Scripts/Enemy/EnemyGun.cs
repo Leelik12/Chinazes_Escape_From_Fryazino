@@ -158,7 +158,7 @@ namespace RacingProject.Enemy
                 PlayerHealth player = hit.collider.GetComponentInParent<PlayerHealth>();
                 if (player != null)
                 {
-                    player.RequestDamage((int)damage, transform.position);
+                    player.ApplyServerDamageWithContact((int)damage, transform.position, hit.point);
                 }
 
                 ExplosiveBarrel barrel = hit.collider.GetComponentInParent<ExplosiveBarrel>();

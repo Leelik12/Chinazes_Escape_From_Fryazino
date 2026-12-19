@@ -1,4 +1,5 @@
-﻿using System;
+﻿using RacingProject.Audio;
+using System;
 using UnityEngine;
 using UnityEngine.Audio;
 using Random = UnityEngine.Random;
@@ -33,8 +34,6 @@ namespace RacingProject.Ambience
 
         private AudioSource[] pool;
         private float[] nextTime;
-        private AudioListener listener;
-        private float nextListenerSearch;
 
         private void Awake()
         {
@@ -50,7 +49,8 @@ namespace RacingProject.Ambience
                 source.minDistance = 1f;
                 source.maxDistance = rolloffDistance;
                 source.dopplerLevel = 0f;
-                source.spread = 60f;
+                source.spread = 75f;
+                source.priority = 218;
                 source.outputAudioMixerGroup = output;
                 pool[i] = source;
             }
@@ -63,13 +63,8 @@ namespace RacingProject.Ambience
 
         private void Update()
         {
-            // Слушатель меняется с режимом (VR-риг или камера ПК), ищем его заново, если прежний пропал
-            if ((listener == null || !listener.isActiveAndEnabled) && Time.time >= nextListenerSearch)
-            {
-                nextListenerSearch = Time.time + 1f;
-                listener = FindFirstObjectByType<AudioListener>();
-            }
-            if (listener == null) return;
+            AudioListener listener = ActiveListener.Current;
+            if (listener == null || AudioListener.pause) return;
 
             for (int i = 0; i < sounds.Length; i++)
             {

@@ -1,4 +1,6 @@
-﻿using UnityEngine;
+﻿using RacingProject.Audio;
+using RacingProject.Network;
+using UnityEngine;
 using UnityEngine.UI;
 using Unity.Netcode;
 
@@ -20,6 +22,8 @@ namespace RacingProject
         public event System.Action<Vector3> DamageFrom;
         // Только на сервере: урон и откуда он пришёл (для поломок машины, CarDamageState)
         public event System.Action<int, Vector3> ServerHit;
+        // Local server presentation data. DamageFrom/ServerHit still describe the attacker, not the impact.
+        internal event System.Action<int, Vector3, Vector3?> ServerHitWithContact;
 
         // Урон одного запроса с клиента больше этого не бывает (граната босса с ростом по волнам — около 400):
         // защита от подменённого клиента, который прислал бы огромный или отрицательный урон
@@ -97,11 +101,18 @@ namespace RacingProject
             ApplyDamage(Mathf.Clamp(damage, 0, MaxRequestDamage), source);
         }
 
-        private void ApplyDamage(int damage, Vector3 source)
+        internal void ApplyServerDamageWithContact(int damage, Vector3 source, Vector3 contact)
+        {
+            if (!IsServer || !IsSpawned) return;
+            ApplyDamage(damage, source, contact);
+        }
+
+        private void ApplyDamage(int damage, Vector3 source, Vector3? contact = null)
         {
             if (isDead || damage <= 0) return;
             ApplyDamage(damage);
             ServerHit?.Invoke(damage, source);
+            ServerHitWithContact?.Invoke(damage, source, contact);
             DamageFromRpc(source);
         }
 
@@ -168,7 +179,12 @@ namespace RacingProject
                 healthSlider.value = currentHealth;
 
             if (damage > 0)
+            {
+                if (newHealth > 0 && (long)newHealth * 4 <= maxHealth && (long)previous * 4 > maxHealth &&
+                    LocalPlayerRole.Current != PlayerRole.None)
+                    SoundLibrary.Play2D(SoundLibrary.Sfx.CrewCritical, 0.88f);
                 OnDamageTaken?.Invoke(damage);
+            }
 
             if (currentHealth <= 0)
                 Die();
@@ -179,6 +195,7 @@ namespace RacingProject
         {
             isDead = true;
             Debug.Log($"{gameObject.name} уничтожен");
+            if (LocalPlayerRole.Current != PlayerRole.None) SoundLibrary.Play2D(SoundLibrary.Sfx.CrewDown, 0.9f);
             OnDeath?.Invoke();
         }
     }

@@ -44,7 +44,8 @@ namespace RacingProject.Effects
             public float seed;
             public Renderer glow;
             public Renderer beam;
-            public Light light;
+            public Vector3 restBase;
+            public Vector3 restUp;
             public float level = 1f;
             public bool knocked;
         }
@@ -58,9 +59,31 @@ namespace RacingProject.Effects
         private Mesh quad;
         private Mesh cone;
         private float nextSort;
+        private static StreetLights local;
+        private static readonly Color SkyTint = new Color(.48f,.64f,.83f);
+        internal static Color ContactTint(Vector3 point)
+        {
+            if (!local || !local.isActiveAndEnabled) return SkyTint;
+            float best = 22f*22f; Color tint=SkyTint;
+            foreach (Lamp l in local.nearest)
+            {
+                if (!l.root || l.knocked || l.level<.1f) continue;
+                Vector3 v=l.root.TransformPoint(local.headOffset)-point;v.y*=.4f;
+                float d=v.sqrMagnitude;if(d>=best)continue;
+                best=d;tint=Color.Lerp(SkyTint,l.color,.77f*(1f-Mathf.Sqrt(d)/22f)*l.level);
+            }
+            return tint;
+        }
+        private void OnDestroy()
+        {
+            if (local==this) local=null;
+            if(quad)Destroy(quad); if(cone)Destroy(cone);
+        }
 
         private void Start()
         {
+            local=this;
+            if (GetComponent<CityStreetResponse>() == null) gameObject.AddComponent<CityStreetResponse>();
             block = new MaterialPropertyBlock();
             quad = BuildQuad();
             cone = Searchlight.BuildCone(beamLength, beamRadius, beamAlpha);
@@ -73,6 +96,8 @@ namespace RacingProject.Effects
                 var lamp = new Lamp
                 {
                     root = root,
+                    restBase = root.position,
+                    restUp = root.up,
                     seed = Hash(p.z * 0.517f - p.x * 0.913f) * 100f,
                     state = h < brokenShare ? State.Broken : h < brokenShare + flickerShare ? State.Flicker : State.On,
                     color = Hash(p.x * 2.17f + p.z * 0.29f) < mercuryShare ? mercury : sodium,
@@ -80,7 +105,7 @@ namespace RacingProject.Effects
                 if (lamp.state != State.Broken) CreateVisuals(lamp);
                 all.Add(lamp);
             }
-            for (int i = 0; i < maxLights; i++)
+            for (int i = 0; i < Mathf.Clamp(maxLights, 0, 20); i++)
             {
                 var go = new GameObject("StreetLight " + i);
                 go.transform.SetParent(transform, false);
@@ -148,22 +173,29 @@ namespace RacingProject.Effects
         private void Update()
         {
             float time = Time.time;
+            Vector3 eye=ActiveListener.Position; bool vr=RacingProject.Management.ViewModeService.IsVR;
+            int lightBudget=vr?10:20;
             foreach (Lamp lamp in all)
             {
                 if (lamp.root == null || lamp.state == State.Broken) continue;
-                if (!lamp.knocked && Vector3.Angle(lamp.root.up, Vector3.up) > 35f)
+                // Read the resolved pose of this pole; never brown out other fixtures on the block.
+                if (!lamp.knocked && (Vector3.Dot(lamp.restUp, lamp.root.up) < .866f ||
+                    (lamp.root.position - lamp.restBase).sqrMagnitude > 1.56f))
                 {
                     lamp.knocked = true;
+                    lamp.level = 0f;
                     Vector3 head = lamp.root.TransformPoint(headOffset);
+                    CityStreetResponse.Glint(head, Vector3.up + lamp.root.forward * .3f, 1.05f, true);
                     if (sparks != null)
                     {
                         sparks.transform.position = head;
-                        sparks.Emit(60);
+                        if ((head - eye).sqrMagnitude < 58f * 58f) sparks.Emit(vr ? 12 : 22);
                     }
-                    SoundLibrary.Play(SoundLibrary.Sfx.Glass, head, 0.8f);
+                    if ((head - eye).sqrMagnitude < 72f * 72f)
+                        SoundLibrary.Play(SoundLibrary.Sfx.Glass, head, 0.8f);
                 }
                 lamp.level = lamp.knocked ? 0f : lamp.state == State.Flicker ? Flicker(time, lamp.seed) : 1f;
-                SetVisual(lamp);
+                SetVisual(lamp, (lamp.root.position-eye).sqrMagnitude, vr);
             }
 
             if (time >= nextSort)
@@ -174,7 +206,7 @@ namespace RacingProject.Effects
             for (int i = 0; i < pool.Count; i++)
             {
                 Light light = pool[i];
-                if (i >= nearest.Count || nearest[i].level <= 0.01f)
+                if (i >= lightBudget || i >= nearest.Count || !nearest[i].root || nearest[i].level <= 0.01f)
                 {
                     light.enabled = false;
                     continue;
@@ -183,7 +215,9 @@ namespace RacingProject.Effects
                 light.enabled = true;
                 light.transform.SetPositionAndRotation(lamp.root.TransformPoint(headOffset - Vector3.up * 0.3f), lamp.root.rotation * Quaternion.Euler(90f, 0f, 0f));
                 light.color = lamp.color;
-                light.intensity = intensity * lamp.level;
+                float d=(lamp.root.position-eye).magnitude;
+                float farFade=1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(vr?58f:82f,vr?86f:120f,d));
+                light.intensity = intensity * lamp.level * farFade; light.enabled=farFade>.005f;
             }
         }
 
@@ -191,26 +225,29 @@ namespace RacingProject.Effects
         private static float Flicker(float time, float seed)
         {
             float slow = Mathf.PerlinNoise(time * 0.35f, seed);
-            if (slow > 0.55f) return 1f;
-            if (slow < 0.3f) return 0.04f;
-            return Mathf.PerlinNoise(time * 18f, seed + 7f) > 0.5f ? 1f : 0.1f;
+            float ballast = Mathf.SmoothStep(.35f, 1f, Mathf.InverseLerp(.25f,.55f,slow));
+            return ballast * (.92f + .08f * Mathf.PerlinNoise(time*2.7f,seed+7f));
         }
 
-        private void SetVisual(Lamp lamp)
+        private void SetVisual(Lamp lamp, float distanceSq, bool vr)
         {
             if (lamp.glow != null)
             {
                 block.Clear();
-                block.SetColor(ColorId, lamp.color * (4f * lamp.level));
+                Color g=lamp.color*(Mathf.Lerp(1.6f,3.8f,TimeOfDay.Night)*lamp.level);
+                g.a=Mathf.Clamp01(lamp.level); block.SetColor(ColorId,g);
                 lamp.glow.SetPropertyBlock(block);
                 lamp.glow.enabled = lamp.level > 0.01f;
             }
             if (lamp.beam != null)
             {
                 block.Clear();
-                block.SetColor(BeamColorId, lamp.color * lamp.level);
+                float radius=vr?78f:125f;
+                float vis=1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(radius*radius*.32f,radius*radius,distanceSq));
+                float humidity=WeatherController.Current==2?1.18f:WeatherController.Current==1?.88f:.38f;
+                block.SetColor(BeamColorId,lamp.color*(lamp.level*vis*humidity));
                 lamp.beam.SetPropertyBlock(block);
-                lamp.beam.enabled = lamp.level > 0.05f;
+                lamp.beam.enabled = vis > .04f && lamp.level > .05f;
             }
         }
 

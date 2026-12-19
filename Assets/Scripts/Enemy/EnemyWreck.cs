@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using RacingProject.Audio;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using RacingProject.Car;
@@ -213,7 +214,9 @@ namespace RacingProject.Enemy
                 scrape.rolloffMode = AudioRolloffMode.Linear;
                 scrape.volume = 0f;
                 scrape.dopplerLevel = 0f;
-                scrape.Play();
+                scrape.playOnAwake = false;
+                scrape.priority = 184;
+                scrape.outputAudioMixerGroup = SoundLibrary.CombatOutput;
             }
         }
 
@@ -320,6 +323,8 @@ namespace RacingProject.Enemy
             {
                 scrape.volume = Mathf.MoveTowards(scrape.volume, amount * 0.9f, Time.fixedDeltaTime * 4f);
                 scrape.pitch = 0.8f + amount * 0.4f;
+                if (!AudioListener.pause && scrape.volume > 0.01f && !scrape.isPlaying) scrape.Play();
+                else if (scrape.volume <= 0.002f && scrape.isPlaying) scrape.Stop();
             }
         }
 

@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Audio;
 using RacingProject.Network;
@@ -42,6 +42,9 @@ namespace RacingProject.Car
         [SerializeField] private AudioClip roadClip;
         [SerializeField] private AudioClip gravelClip;
         [SerializeField] private AudioClip grassClip;
+        [SerializeField] private AudioClip wetClip;
+        [SerializeField] private AudioClip scrubClip;
+        [SerializeField] private AudioClip[] landingClips = new AudioClip[0];
         [SerializeField] private AudioMixerGroup audioOutput;
         [SerializeField, Range(0f, 1f)] private float skidVolume = 0.7f;
         [SerializeField, Range(0f, 1f)] private float rollVolume = 0.45f;
@@ -65,10 +68,20 @@ namespace RacingProject.Car
         private TrailRenderer[] skids;
         private Vector3[] lastPositions;
         private ParticleSystem[] dust;
+        private WheelRoadArt roadArt;
+        private bool[] visualSupports;
         private AudioSource skidSource;
         private AudioSource roadSource;
         private AudioSource gravelSource;
         private AudioSource grassSource;
+        private AudioSource wetSource;
+        private AudioSource scrubSource;
+        private bool havePreviousWheelPositions;
+        private AudioSource suspensionSource;
+        private Vector3 previousChassis;
+        private float airborneTime, fallingSpeed, landingCooldown;
+        private bool hasTouchedGround;
+        private int lastLanding = -1;
         // Доли колёс на каждом покрытии и средняя скорость колёс за кадр: из них громкость петель
         private float roadShare, gravelShare, grassShare, wheelSpeed, maxSlip;
 
@@ -82,6 +95,9 @@ namespace RacingProject.Car
             smoke = new ParticleSystem[wheels.Length];
             skids = new TrailRenderer[wheels.Length];
             lastPositions = new Vector3[wheels.Length];
+            visualSupports = new bool[wheels.Length];
+            roadArt = gameObject.AddComponent<WheelRoadArt>();
+            roadArt.Bind(wheels.Length);
             for (int i = 0; i < wheels.Length; i++)
             {
                 if (smokeTemplate == null || wheels[i] == null) continue;
@@ -107,6 +123,22 @@ namespace RacingProject.Car
             roadSource = CreateLoop("TyreRoad", roadClip);
             gravelSource = CreateLoop("TyreGravel", gravelClip);
             grassSource = CreateLoop("TyreGrass", grassClip);
+            wetSource = CreateLoop("TyreWetSpray", wetClip);
+            scrubSource = CreateLoop("TyreShoulder", scrubClip);
+            previousChassis = transform.position;
+            if (landingClips != null && landingClips.Length != 0)
+            {
+                var node = new GameObject("SuspensionContact");
+                node.transform.SetParent(transform, false);
+                suspensionSource = node.AddComponent<AudioSource>();
+                suspensionSource.playOnAwake = false;
+                suspensionSource.priority = 101;
+                suspensionSource.spatialBlend = .56f;
+                suspensionSource.minDistance = 4f;
+                suspensionSource.maxDistance = 70f;
+                suspensionSource.dopplerLevel = 0f;
+                suspensionSource.outputAudioMixerGroup = audioOutput;
+            }
         }
 
         private AudioSource CreateLoop(string name, AudioClip clip)
@@ -123,8 +155,8 @@ namespace RacingProject.Car
             source.maxDistance = 90f;
             source.dopplerLevel = 0f;
             source.outputAudioMixerGroup = audioOutput;
-            source.time = Random.Range(0f, clip.length);
-            source.Play();
+            source.playOnAwake = false;
+            source.priority = 112;
             return source;
         }
 
@@ -140,8 +172,10 @@ namespace RacingProject.Car
 
         private void Update()
         {
-            if (LocalPlayerRole.SimulatesPhysics)
-                MeasureSlip();
+            float dt = Time.deltaTime;
+            bool physicsOwner = LocalPlayerRole.SimulatesPhysics;
+            if (physicsOwner) MeasureSlip();
+            roadArt.BeginFrame(dt);
 
             int road = 0, gravel = 0, grass = 0, counted = 0;
             float speedSum = 0f, slipMax = 0f;
@@ -155,7 +189,11 @@ namespace RacingProject.Car
                     groundMask, QueryTriggerInteraction.Ignore) && !ground.collider.transform.IsChildOf(transform);
                 // Скорость колеса по его перемещению: одинаково у хоста и у напарника
                 Vector3 position = wheels[i].transform.position;
-                float speed = Time.deltaTime > 0f ? (position - lastPositions[i]).magnitude / Time.deltaTime : 0f;
+                Vector3 travel = havePreviousWheelPositions ? position - lastPositions[i] : Vector3.zero;
+                float distance = travel.magnitude;
+                bool continuous = dt > 0f && dt < .21f && distance < 8f;
+                if (!continuous) travel = Vector3.zero;
+                float speed = continuous ? Mathf.Min(105f, distance / dt) : 0f;
                 lastPositions[i] = position;
                 if (!grounded || speed < minSpeed) amount = 0f;
 
@@ -166,20 +204,19 @@ namespace RacingProject.Car
                 if (surface == Surface.Asphalt) road++;
                 else if (surface == Surface.Gravel) gravel++;
                 else if (surface == Surface.Grass) grass++;
-                UpdateDust(i, surface, grounded ? ground : default, speed, amount);
-
-                if (smoke[i] != null)
-                {
-                    if (grounded) smoke[i].transform.position = ground.point + ground.normal * 0.15f;
-                    var emission = smoke[i].emission;
-                    emission.rateOverTime = amount * maxSmokeRate;
-                }
-                // Гистерезис: след тянется, пока проскальзывание не упадёт вдвое ниже порога, иначе
-                // на границе он рвался бы на сотни коротких кусков
-                bool skidding = amount >= (skids[i] != null ? skidStart * 0.5f : skidStart);
+                // The old longer ray is useful for audio but does not mean a tyre is on the surface.
+                // Reuse the host's measured WheelHit; clients use the actual suspension envelope.
+                float reach = (wheels[i].radius + wheels[i].suspensionDistance + .075f) * Mathf.Abs(transform.lossyScale.y);
+                bool touching = grounded && (physicsOwner ? visualSupports[i] : ground.distance <= reach);
+                float film = roadArt.Sample(i, surface, touching, ground, travel, speed, dt, skidWidth, out float settle);
+                bool skidding = touching && film < WheelRoadArt.WetThreshold && surface == Surface.Asphalt &&
+                    amount >= (skids[i] != null ? skidStart * 0.5f : skidStart);
                 UpdateSkid(i, skidding, ground);
+                VehicleSurfaceArt.Tick(smoke[i], dust[i], surface, film, amount, speed, touching, ground, transform.forward,
+                    travel, settle, maxSmokeRate, maxDustRate, dustFullSpeed);
             }
 
+            havePreviousWheelPositions = true;
             if (counted > 0)
             {
                 roadShare = road / (float)counted;
@@ -188,36 +225,71 @@ namespace RacingProject.Car
                 wheelSpeed = speedSum / counted;
             }
             maxSlip = slipMax;
+            UpdateSuspension(road + gravel + grass);
             UpdateAudio();
-        }
-
-        // Пыль на гравии и траве, по скорости и пробуксовке; на мокрой дороге — брызги из-под всех колёс
-        private void UpdateDust(int i, Surface surface, RaycastHit ground, float speed, float amount)
-        {
-            if (dust[i] == null) return;
-            float loose = surface == Surface.Gravel ? 1f : surface == Surface.Grass ? 0.6f : 0f;
-            float wet = surface == Surface.Asphalt || surface == Surface.Gravel ? Wetness : 0f;
-            float strength = Mathf.Max(loose * (1f - Wetness * 0.8f), wet) * Mathf.Clamp01(speed / dustFullSpeed + amount);
-            if (surface != Surface.None) dust[i].transform.position = ground.point + ground.normal * 0.1f;
-            var emission = dust[i].emission;
-            emission.rateOverTime = speed < minSpeed ? 0f : strength * maxDustRate;
-            // Сухая пыль бурая, брызги серо-прозрачные
-            var main = dust[i].main;
-            main.startColor = Color.Lerp(new Color(0.55f, 0.48f, 0.38f, 0.35f), new Color(0.75f, 0.8f, 0.85f, 0.3f), Wetness);
         }
 
         // Громкость петель: шорох — по скорости и доле колёс на покрытии, визг — по сильнейшему проскальзыванию
         private void UpdateAudio()
         {
-            float roll = Mathf.Clamp01(wheelSpeed / rollFullSpeed);
-            float rollCurve = Mathf.Sqrt(roll);
-            float rollPitch = Mathf.Lerp(0.75f, 1.25f, roll);
-            SetLoop(roadSource, rollVolume * rollCurve * roadShare * Mathf.Lerp(1f, 1.3f, Wetness), rollPitch);
-            SetLoop(gravelSource, rollVolume * 1.2f * rollCurve * gravelShare, rollPitch);
-            SetLoop(grassSource, rollVolume * rollCurve * grassShare, rollPitch);
-            // На мокром визг тише и ниже
-            float skid = maxSlip * (1f - Wetness * 0.6f);
-            SetLoop(skidSource, skidVolume * Mathf.SmoothStep(0f, 1f, skid), Mathf.Lerp(0.9f, 1.08f, skid) * (1f - Wetness * 0.08f));
+            float roll = Mathf.Clamp01(wheelSpeed / Mathf.Max(1f, rollFullSpeed));
+            float travel = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.6f, 3.2f, wheelSpeed));
+            float rollCurve = Mathf.Sqrt(roll) * travel;
+            float rollPitch = Mathf.Lerp(.68f, 1.26f, roll);
+            float wet = Mathf.Clamp01(Wetness);
+            float slip = Mathf.Clamp01(maxSlip);
+            float take = LocalPlayerRole.Current == PlayerRole.None ? 0f : 1f;
+            SetLoop(roadSource, take * rollVolume * rollCurve * roadShare * Mathf.Lerp(1f, wetSource != null ? .43f : 1f, wet), rollPitch);
+            SetLoop(gravelSource, take * rollVolume * 1.18f * rollCurve * gravelShare, rollPitch);
+            SetLoop(grassSource, take * rollVolume * .94f * rollCurve * grassShare, rollPitch);
+            float water = rollCurve * wet * (roadShare + gravelShare * .38f);
+            SetLoop(wetSource, take * rollVolume * water * 1.31f, Mathf.Lerp(.72f, 1.31f, roll));
+            float edge = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.035f, .42f, slip));
+            float lockUp = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.28f, .92f, slip));
+            SetLoop(scrubSource, take * skidVolume * edge * (1f - .62f * lockUp) * roadShare * travel *
+                                 Mathf.Lerp(.82f, .39f, wet), Mathf.Lerp(.81f, 1.15f, slip));
+            SetLoop(skidSource, take * skidVolume * (scrubSource == null ? slip : lockUp) * travel *
+                                Mathf.Lerp(1f, .47f, wet), Mathf.Lerp(.86f, 1.15f, slip));
+        }
+
+        private void UpdateSuspension(int contacts)
+        {
+            float dt = Time.deltaTime;
+            Vector3 position = transform.position;
+            Vector3 delta = position - previousChassis;
+            previousChassis = position;
+            bool discontinuity = dt <= 0f || dt > .3f || delta.sqrMagnitude > 64f;
+            if (discontinuity || LocalPlayerRole.Current == PlayerRole.None || suspensionSource == null)
+            {
+                airborneTime = fallingSpeed = 0f;
+                hasTouchedGround = false;
+                return;
+            }
+            if (contacts == 0)
+            {
+                if (hasTouchedGround)
+                {
+                    airborneTime += dt;
+                    fallingSpeed = Mathf.Max(fallingSpeed, -delta.y / dt);
+                }
+                return;
+            }
+            if (airborneTime > .16f && fallingSpeed > 1.4f && Time.time >= landingCooldown && !AudioListener.pause)
+            {
+                int count = landingClips.Length;
+                // Do not immediately repeat a take; no per-event allocations.
+                int i = lastLanding < 0 || count == 1 ? Random.Range(0, count) : (lastLanding + Random.Range(1, count)) % count;
+                if (landingClips[i] != null)
+                {
+                    float force = Mathf.InverseLerp(1.4f, 9.5f, fallingSpeed);
+                    suspensionSource.pitch = Mathf.Lerp(1.08f, .89f, force);
+                    suspensionSource.PlayOneShot(landingClips[i], Mathf.Lerp(.28f, .87f, force));
+                    lastLanding = i;
+                    landingCooldown = Time.time + .48f;
+                }
+            }
+            hasTouchedGround = true;
+            airborneTime = fallingSpeed = 0f;
         }
 
         private static void SetLoop(AudioSource source, float volume, float pitch)
@@ -225,6 +297,8 @@ namespace RacingProject.Car
             if (source == null) return;
             source.volume = Mathf.MoveTowards(source.volume, volume, Time.deltaTime * 3f);
             source.pitch = pitch;
+            if (source.volume > .0015f && !source.isPlaying && !AudioListener.pause) source.Play();
+            else if (source.volume < .0007f && source.isPlaying) source.Stop();
         }
 
         // Хост: сила проскальзывания 0–1 по каждому колесу
@@ -233,7 +307,9 @@ namespace RacingProject.Car
             for (int i = 0; i < wheels.Length; i++)
             {
                 float amount = 0f;
-                if (wheels[i] != null && wheels[i].GetGroundHit(out WheelHit hit))
+                WheelHit hit = default;
+                visualSupports[i] = wheels[i] != null && wheels[i].GetGroundHit(out hit);
+                if (visualSupports[i])
                 {
                     float forward = Mathf.Abs(hit.forwardSlip) - forwardSlipStart;
                     float sideways = Mathf.Abs(hit.sidewaysSlip) - sidewaysSlipStart;
@@ -286,6 +362,17 @@ namespace RacingProject.Car
         {
             for (int i = 0; i < slip.Length; i++)
                 stream.Serialize(ref slip[i]);
+        }
+
+        private void OnEnable()
+        {
+            if (roadArt != null) roadArt.enabled = true;
+        }
+
+        private void OnDisable()
+        {
+            havePreviousWheelPositions = false;
+            if (roadArt != null) roadArt.enabled = false;
         }
 
         private void OnDestroy()

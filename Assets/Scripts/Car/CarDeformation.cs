@@ -96,6 +96,42 @@ namespace RacingProject.Car
         private float scrapeLocal;
         private float scrapeTarget;
 
+        private PlayerHealth crewHealth;
+        private Rigidbody crewBody;
+        private float sidePending, sideStrength, sideExpires, sendSideAt;
+        private Vector3 sidePoint, sideNormal, sideTangent, pendingPoint, pendingNormal, pendingTangent;
+        private const float SideTimeout = 0.19f; // tolerates two missed samples and never leaves sound latched
+        public bool IsCrewCar => crewHealth != null;
+        internal Vector3 SideContactCarrier { get; private set; }
+
+        private void Awake()
+        {
+            crewHealth = GetComponent<PlayerHealth>();
+            if (crewHealth != null) crewBody = GetComponent<Rigidbody>();
+        }
+
+        public bool TryGetSideContact(out Vector3 point, out Vector3 normal, out Vector3 tangent, out float strength)
+        {
+            if (sideStrength <= 0f || Time.time > sideExpires || crewHealth == null || crewHealth.IsDead)
+            {
+                point = normal = tangent = Vector3.zero;
+                strength = 0f;
+                return false;
+            }
+            point = transform.TransformPoint(sidePoint);
+            normal = transform.TransformDirection(sideNormal);
+            tangent = transform.TransformDirection(sideTangent);
+            strength = sideStrength;
+            return true;
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            sideExpires = -1f;
+            sidePending = sideStrength = sendSideAt = 0f;
+            base.OnNetworkDespawn();
+        }
+
         // Удар любой силы (для звука и искр): точка в мире и скорость сближения, м/с. Приходит у обоих игроков
         public event Action<Vector3, float> Impacted;
         // Оторвались детали: точка в мире, сколько деталей и было ли среди них стекло (окна, фары)
@@ -163,7 +199,9 @@ namespace RacingProject.Car
         private void OnCollisionEnter(Collision collision)
         {
             if (IsSpawned && !IsServer) return;
-            if (Time.time < nextHitTime || collision.contactCount == 0) return;
+            if (collision.contactCount == 0) return;
+            ConsiderSideContact(collision);
+            if (Time.time < nextHitTime) return;
             // Свои же обломки не мнут
             if (collision.collider.GetComponentInParent<CarDebris>() != null) return;
 
@@ -223,12 +261,89 @@ namespace RacingProject.Car
             Vector3 normal = collision.GetContact(0).normal;
             if (Mathf.Abs(Vector3.Dot(normal, transform.up)) > 0.75f) return;
             Vector3 slide = Vector3.ProjectOnPlane(collision.relativeVelocity, normal);
+            ConsiderSideContact(collision);
             scrapeTarget = Mathf.Max(scrapeTarget, Mathf.Clamp01((slide.magnitude - 1.5f) / 14f));
+        }
+
+        private void ConsiderSideContact(Collision collision)
+        {
+            if (crewHealth == null || crewHealth.IsDead || collision.collider == null) return;
+            // Keep the side cue exclusive to the crew car against a pursuer: scenery uses the ordinary scrape.
+            if (collision.rigidbody == null || collision.collider.GetComponentInParent<RacingProject.Enemy.EnemyRamDamage>() == null) return;
+            var relative = collision.relativeVelocity;
+            for (int i = 0; i < collision.contactCount; i++)
+            {
+                ContactPoint c = collision.GetContact(i);
+                Vector3 n = c.normal;
+                float alignment = Vector3.Dot(n, transform.right);
+                Vector3 slide = Vector3.ProjectOnPlane(relative, n);
+                float longitudinal = Vector3.Dot(slide, transform.forward);
+                float strength = PanelContactIntensity(alignment, Vector3.Dot(n, transform.up), longitudinal, Vector3.Dot(relative, n));
+                if (strength <= sidePending) continue;
+                // The selected contact is on a lateral panel; normal sign from the contact position is stable
+                // regardless of the ordering of the two colliders in PhysX.
+                Vector3 p = transform.InverseTransformPoint(c.point);
+                if (Mathf.Abs(p.x) < 0.25f) continue;
+                sidePending = strength;
+                pendingPoint = p;
+                pendingNormal = transform.InverseTransformDirection(n * (Mathf.Sign(p.x) * Mathf.Sign(alignment)));
+                pendingTangent = Vector3.forward * -Mathf.Sign(longitudinal);
+            }
+        }
+
+        public static float PanelContactIntensity(float sideDot, float upDot, float sliding, float approach)
+        {
+            sliding = Mathf.Abs(sliding);
+            if (Mathf.Abs(sideDot) < 0.63f || Mathf.Abs(upDot) > 0.42f ||
+                sliding <= 1.65f || sliding < Mathf.Abs(approach) * 0.68f) return 0f;
+            return Mathf.Clamp01(0.10f + (sliding - 1.65f) / 10f);
+        }
+
+        private void ApplySideCue(Vector3 point, Vector3 normal, Vector3 tangent, float strength, Vector3 velocity)
+        {
+            sidePoint = point;
+            sideNormal = normal;
+            sideTangent = tangent;
+            sideStrength = strength;
+            SideContactCarrier = Vector3.ClampMagnitude(velocity, 54f);
+            sideExpires = Time.time + SideTimeout;
+        }
+
+        [Rpc(SendTo.NotMe, Delivery = RpcDelivery.Unreliable)]
+        private void SideContactRpc(Vector3 point, Vector3 normal, Vector3 tangent, byte strength, Vector3 velocity, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId != Unity.Netcode.NetworkManager.ServerClientId) return;
+            ApplySideCue(point, normal, tangent, strength / 255f, velocity);
+        }
+
+        internal void ShareRecoveryDust(Vector3 p, Vector3 n, Vector3 side, bool gravel, float dry)
+        {
+            if (IsSpawned && IsServer && IsCrewCar)
+                RecoveryDustRpc(p, n, side, gravel, (byte)Mathf.RoundToInt(Mathf.Clamp01(dry) * 255f));
+        }
+
+        [Rpc(SendTo.NotMe, Delivery = RpcDelivery.Unreliable)]
+        private void RecoveryDustRpc(Vector3 p, Vector3 n, Vector3 side, bool gravel, byte dry, RpcParams rpc = default)
+        {
+            if (rpc.Receive.SenderClientId != Unity.Netcode.NetworkManager.ServerClientId || !IsCrewCar) return;
+            GetComponent<CarRecovery>()?.PlayRecoveryDust(p, n, side, gravel, dry / 255f);
         }
 
         private void FixedUpdate()
         {
             if (IsSpawned && !IsServer) return;
+            if (sidePending > 0f)
+            {
+                Vector3 velocity = crewBody != null ? crewBody.linearVelocity : Vector3.zero;
+                ApplySideCue(pendingPoint, pendingNormal, pendingTangent, sidePending, velocity);
+                if (IsSpawned && Time.time >= sendSideAt)
+                {
+                    sendSideAt = Time.time + 0.075f;
+                    SideContactRpc(pendingPoint, pendingNormal, pendingTangent, (byte)Mathf.RoundToInt(sidePending * 255f),
+                        Vector3.ClampMagnitude(velocity, 54f));
+                }
+                sidePending = 0f;
+            }
             // Касание держится, пока его подтверждает OnCollisionStay; без него скрежет быстро стихает
             scrapeLocal = Mathf.MoveTowards(scrapeLocal, scrapeTarget, Time.fixedDeltaTime * (scrapeTarget > scrapeLocal ? 8f : 4f));
             scrapeTarget = 0f;
