@@ -15,7 +15,7 @@ namespace RacingProject.Network
         public const int DiscoveryPort = 47777;
         // Менять при несовместимых сетевых изменениях, независимо от версии продукта.
         // Та же версия у LAN-анонса и в NetworkConfig при подключении по адресу.
-        public const ushort WireProtocolVersion = 1;
+        public const ushort WireProtocolVersion = 2;
         public static string ConnectionToken => Application.version + "|" + WireProtocolVersion;
         // Чужие программы на том же порту не примем за хост. Подпись прежняя, чтобы игру старой версии
         // (её пакет — только подпись и порт) было видно в списке как несовместимую

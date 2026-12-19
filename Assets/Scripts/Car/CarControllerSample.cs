@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using LogitechG29.Sample.Input;
 using TMPro;
@@ -181,24 +181,26 @@ namespace RacingProject.Car
             // Управляет только водитель (в одиночной игре — сам игрок); до старта раунда машина стоит
             if (!LocalPlayerRole.Controls(PlayerRole.Driver)) return;
 
-            // Газ
-            throttleInput = inputControllerReader.Throttle;
+            bool acceptDrivingInput = !PauseMenu.BlocksInput && inputControllerReader != null;
+            // Do not skip wheel writes: WheelCollider keeps its previous torque on early return.
+            throttleInput = acceptDrivingInput ? inputControllerReader.Throttle : 0f;
             // Тормоз
-            brakeInput = inputControllerReader.Brake > 0.2f ? inputControllerReader.Brake : 0f;
+            brakeInput = acceptDrivingInput && inputControllerReader.Brake > 0.2f ? inputControllerReader.Brake : 0f;
 
             // Ручник: пробел (или своя клавиша) либо рычаг ручника
-            handbrake = GameKeys.IsPressed(GameAction.Handbrake) || inputControllerReader.Handbrake > 0.5f;
+            handbrake = acceptDrivingInput && (GameKeys.IsPressed(GameAction.Handbrake) || inputControllerReader.Handbrake > 0.5f);
 
             // Базовый момент
             motor = maxMotorTorque * throttleInput;
-            steering = maxSteeringAngle * SteerInput() * SpeedSteerFactor();
+            steering = acceptDrivingInput ? maxSteeringAngle * SteerInput() * SpeedSteerFactor() : 0f;
             finalmotor = motor;
 
             // В одиночной игре коробка автоматическая: сцепление не нужно, тормоз на месте включает заднюю
             bool automatic = LocalPlayerRole.IsSolo;
-            bool clutchPressed = !automatic && inputControllerReader.Clutch > clutchThreshold;
+            bool clutchPressed = acceptDrivingInput && !automatic && inputControllerReader.Clutch > clutchThreshold;
+            if (!acceptDrivingInput) reverseHold = 0f;
 
-            if (automatic)
+            if (automatic && acceptDrivingInput)
             {
                 ShiftAutomatically();
                 if (currentGear == 7)
@@ -284,6 +286,12 @@ namespace RacingProject.Car
             // Передача момента и тормоза на колёса
             foreach (var axleInfo in axleInfos)
             {
+                if (!acceptDrivingInput)
+                {
+                    ClearWheelCommand(axleInfo.leftWheel);
+                    ClearWheelCommand(axleInfo.rightWheel);
+                    continue;
+                }
                 if (axleInfo.steering)
                 {
                     axleInfo.leftWheel.steerAngle = steering;
@@ -313,9 +321,17 @@ namespace RacingProject.Car
                 impulseTimer -= Time.fixedDeltaTime;
 
             // проверяем крестовину (HatSwitch)
-            HandleHatSwitchImpulse();
+            if (acceptDrivingInput) HandleHatSwitchImpulse();
 
         }
+        private static void ClearWheelCommand(WheelCollider wheel)
+        {
+            if (wheel == null) return;
+            wheel.motorTorque = 0f;
+            wheel.brakeTorque = 0f;
+            wheel.steerAngle = 0f;
+        }
+
         // Тормоз колеса с АБС; на задних колёсах ручник блокирует колесо без АБС
         private void ApplyBrake(WheelCollider wheel, float torque, bool rear)
         {

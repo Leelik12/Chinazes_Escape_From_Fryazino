@@ -1,4 +1,4 @@
-﻿using TMPro;
+using TMPro;
 using UnityEngine.UI;
 using RacingProject.Network;
 using RacingProject.Pickups;
@@ -161,7 +161,7 @@ namespace RacingProject.Hud
             bool canDrive = LocalPlayerRole.Controls(PlayerRole.Driver) && !DeathReplay.Active;
             float age = Time.time - recoverySince;
             bool settled = canDrive && !recovery.Available && age < 1.15f;
-            bool show = canDrive && (recovery.Available || settled);
+            bool show = canDrive && (recovery.Available || recovery.RecoveryBlocked || settled);
             GameObject root = recoveryRoot != null ? recoveryRoot : recoveryPrompt.gameObject;
             if (root.activeSelf != show)
                 root.SetActive(show);
@@ -169,7 +169,9 @@ namespace RacingProject.Hud
 
             float progress = recovery.HoldProgress;
             string text;
-            if (settled)
+            if (recovery.RecoveryBlocked)
+                text = "Не нашлось безопасного места для возврата";
+            else if (settled)
                 text = "<color=#9BECC1>МАШИНА НА КОЛЁСАХ</color>";
             else
             {

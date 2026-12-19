@@ -813805,6 +813805,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   smoothTurn: {fileID: 3195545318715782129}
   snapTurn: {fileID: 3546877681245284380}
+  seatedTurnController: {fileID: 915269797839740996}
   vignette: {fileID: 6665598452707632163}
   vehicle: {fileID: 1895829198424978172}
   fullAcceleration: 9

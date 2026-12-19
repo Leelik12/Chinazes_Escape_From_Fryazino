@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using Unity.Netcode;
@@ -225,6 +225,7 @@ namespace RacingProject.Enemy
 
         public override void OnNetworkDespawn()
         {
+            combatWaveOpen = false;
             killedEnemies.OnValueChanged -= OnKillsChanged;
             wave.OnValueChanged -= OnKillsChanged;
             score.OnValueChanged -= OnKillsChanged;
@@ -474,10 +475,14 @@ namespace RacingProject.Enemy
         // и закончено задание волны (WaveObjectives — выполнено или провалено)
         public void TryEndWave()
         {
-            if (!IsServer) return;
+            if (!IsServer || !IsSpawned || !gameStarted || !combatWaveOpen || resuming ||
+                breakActive.Value || (carHealth != null && carHealth.IsDead)) return;
+
             bool objective = WaveObjectives.Instance != null && WaveObjectives.Instance.Active;
-            if (activeEnemies.Count == 0 && pendingReinforcements == 0 && !breakActive.Value && !objective)
-                StartCoroutine(WaveBreak());
+            if (activeEnemies.Count != 0 || pendingReinforcements != 0 || objective) return;
+
+            combatWaveOpen = false;
+            StartCoroutine(WaveBreak());
         }
 
         // Сервер: награда за задание волны
@@ -546,7 +551,7 @@ namespace RacingProject.Enemy
             // Карточка к этому моменту применена у всех (CardChosenRpc)
             SaveRun();
             breakActive.Value = false;
-            SpawnRandomWave();
+            if (carHealth == null || !carHealth.IsDead) SpawnRandomWave();
         }
 
         // Выбор карточки игроком (на любом из компьютеров): одна из предложенных
@@ -607,11 +612,15 @@ namespace RacingProject.Enemy
             WaveStarted?.Invoke(number);
         }
 
+        private bool combatWaveOpen;
+
         private void BeginWave(int count)
         {
             waveStartTime = Time.time;
             waveEnemyCount = count;
             WaveStartedRpc(wave.Value);
+            combatWaveOpen = count > 0;
+            TryEndWave();
         }
 
         private void SpawnRandomWave()
@@ -772,12 +781,22 @@ namespace RacingProject.Enemy
             if (carHealth == null) return;
             Vector3 car = carHealth.transform.position;
             List<Transform> wavePoints = null;
+            bool removedDisappeared = false;
             for (int i = activeEnemies.Count - 1; i >= 0; i--)
             {
                 GameObject enemy = activeEnemies[i];
-                if (enemy == null)
+                // A tracked enemy was already spawned when registered. A despawn outside the
+                // death callback is neither a live blocker nor a kill to score.
+                if (enemy == null || (enemy.TryGetComponent(out NetworkObject netEnemy) && !netEnemy.IsSpawned))
                 {
+                    if (!ReferenceEquals(enemy, null)) farSince.Remove(enemy);
+                    if (enemy != null && enemy.TryGetComponent(out EnemyHealth removedHealth))
+                    {
+                        removedHealth.OnDeath -= OnEnemyKilled;
+                        if (removedHealth == boss) boss = null;
+                    }
                     activeEnemies.RemoveAt(i);
+                    removedDisappeared = true;
                     continue;
                 }
                 Vector3 position = enemy.transform.position;
@@ -797,6 +816,7 @@ namespace RacingProject.Enemy
                 farSince.Remove(enemy);
                 if (wavePoints.Count == 0) wavePoints = null;
             }
+            if (removedDisappeared) TryEndWave();
         }
 
         // Роли: стрелкам рядом с машиной игроков — разные места вокруг неё. Каждому — ближайшее к нему из нужных мест,

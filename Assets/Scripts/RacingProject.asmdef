@@ -4,6 +4,7 @@
     "references": [
         "Bhaptics.SDK2",
         "Unity.XR.Interaction.Toolkit",
+        "Unity.XR.Interaction.Toolkit.Samples.StarterAssets",
         "Unity.XR.Management",
         "Unity.Netcode.Runtime",
         "Unity.Networking.Transport",

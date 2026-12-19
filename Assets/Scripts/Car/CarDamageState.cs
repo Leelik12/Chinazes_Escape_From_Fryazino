@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 using RacingProject.Audio;
@@ -236,19 +236,33 @@ namespace RacingProject.Car
         public bool Repair(bool healthWasRestored = false)
         {
             if (!IsServer) return false;
-            bool any = flatMask.Value != 0 || radiator.Value || headlightMask.Value != 0 || crackSites.Count > 0 || heat.Value > 0.01f;
-            // Pure paint damage must not by itself consume a gameplay pickup.
+            bool hadCracks = crackSites.Count > 0;
+            bool hadBrokenLights = headlightMask.Value != 0;
+            bool any = flatMask.Value != 0 || radiator.Value || hadBrokenLights || hadCracks || heat.Value > 0.01f;
             if (any || healthWasRestored) RestorePaint();
+            if (!any)
+            {
+                if (healthWasRestored)
+                {
+                    frontDamage = 0;
+                    overheatSaid = false;
+                }
+                return false;
+            }
+
             flatMask.Value = 0;
             radiator.Value = false;
             heat.Value = 0f;
             headlightMask.Value = 0;
-            if (crackSites.Count > 0) crackSites.Clear();
-            crackSeed.Value = Random.Range(1, int.MaxValue);
+            if (hadCracks)
+            {
+                crackSites.Clear();
+                crackSeed.Value = Random.Range(1, int.MaxValue);
+            }
             frontDamage = 0;
             overheatSaid = false;
-            if (headlights != null) RepairHeadlightsRpc();
-            return any;
+            if (hadBrokenLights && headlights != null) RepairHeadlightsRpc();
+            return true;
         }
 
         [Rpc(SendTo.Everyone)]
