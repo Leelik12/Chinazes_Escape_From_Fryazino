@@ -60,6 +60,7 @@ namespace RacingProject.Management
             lampColors = new Color[lamps.Length];
             lensColors = new Color[lamps.Length];
             lampLevels = new float[lamps.Length];
+            Array.Fill(lampLevels, -1f);
             for (int i = 0; i < lamps.Length; i++)
             {
                 if (lamps[i] == null) continue;
@@ -104,7 +105,9 @@ namespace RacingProject.Management
             int i = (int)lamp;
             if (i >= lamps.Length || lamps[i] == null) return;
             // Нить накала разгорается и гаснет не мгновенно
-            lampLevels[i] = Mathf.MoveTowards(lampLevels[i], target, dt * 12f);
+            float level = Mathf.MoveTowards(Mathf.Max(0f, lampLevels[i]), target, dt * 12f);
+            if (lampLevels[i] == level) return;
+            lampLevels[i] = level;
             lamps[i].GetPropertyBlock(block);
             block.SetColor(EmissionId, lampColors[i] * Mathf.Lerp(lampOff, 1f, lampLevels[i]));
             Color lens = lensColors[i] * Mathf.Lerp(lensOff, 1f, lampLevels[i]);

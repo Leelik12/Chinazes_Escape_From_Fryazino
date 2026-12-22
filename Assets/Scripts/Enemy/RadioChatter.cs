@@ -100,7 +100,7 @@ namespace RacingProject.Enemy
             foreach (GameObject enemy in enemyManager.ActiveEnemies)
                 if (enemy != null) { sum += enemy.transform.position; count++; }
             if (count == 0) yield break;
-            string from = Compass(sum / count - carHealth.transform.position);
+            string from = Compass(sum / count - carHealth.transform.position, FromDirections);
             Say(Speaker.Hq, $"Волна {wave}. {Cars(count)} — идут {from}.", true);
         }
 
@@ -113,7 +113,7 @@ namespace RacingProject.Enemy
         private void OnEnemySpawned(GameObject enemy)
         {
             if (carHealth == null) return;
-            string from = Compass(enemy.transform.position - carHealth.transform.position);
+            string from = Compass(enemy.transform.position - carHealth.transform.position, FromDirections);
             string name = enemy.name;
             if (name.StartsWith("EnemyBoss"))
                 Say(Speaker.Hq, $"Внимание! Тяжёлый броневик «Хозяин» выдвинулся {from}. Бейте наверняка.", true);
@@ -274,23 +274,24 @@ namespace RacingProject.Enemy
         }
 
         // Направление по сторонам света: «с севера», «с юго-запада»… (мир: +Z — север, +X — восток)
-        private static string Compass(Vector3 direction)
+        private static readonly string[] FromDirections = { "с севера", "с северо-востока", "с востока", "с юго-востока", "с юга", "с юго-запада", "с запада", "с северо-запада" };
+        private static readonly string[] ToDirections = { "к северу", "к северо-востоку", "к востоку", "к юго-востоку", "к югу", "к юго-западу", "к западу", "к северо-западу" };
+
+        private static string Compass(Vector3 direction, string[] names)
         {
             direction.y = 0f;
             if (direction.sqrMagnitude < 1f) return "рядом";
             float angle = Mathf.Repeat(Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg, 360f);
-            string[] names = { "с севера", "с северо-востока", "с востока", "с юго-востока", "с юга", "с юго-запада", "с запада", "с северо-запада" };
             return names[Mathf.RoundToInt(angle / 45f) % 8];
         }
 
         // Куда: «к северу», «к юго-западу»…
-        public static string CompassTo(Vector3 direction)
+        public static string CompassTo(Vector3 direction) => Compass(direction, ToDirections);
+
+        internal static string DistanceAndBearing(Vector3 to)
         {
-            direction.y = 0f;
-            if (direction.sqrMagnitude < 1f) return "рядом";
-            float angle = Mathf.Repeat(Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg, 360f);
-            string[] names = { "к северу", "к северо-востоку", "к востоку", "к юго-востоку", "к югу", "к юго-западу", "к западу", "к северо-западу" };
-            return names[Mathf.RoundToInt(angle / 45f) % 8];
+            to.y = 0f;
+            return $"в {Mathf.RoundToInt(to.magnitude / 10f) * 10} м {CompassTo(to)}";
         }
     }
 }

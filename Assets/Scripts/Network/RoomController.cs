@@ -50,10 +50,12 @@ namespace RacingProject.Network
         private EnemyManager roundEnemies;
 
         // Одиночная игра: хост запущен без напарника, раунд не перезапускается, а возвращает в меню
-        public bool Solo { get; private set; }
-        public bool FreeDrive { get; private set; }
+        private enum LocalMode { Coop, Solo, FreeDrive, Tutorial }
+        private LocalMode mode;
+        public bool Solo => mode != LocalMode.Coop;
+        public bool FreeDrive => mode == LocalMode.FreeDrive;
         // Обучение: одиночная игра на полигоне из сцены Tutorial (TutorialCourse), без волн врагов
-        public bool Tutorial { get; private set; }
+        public bool Tutorial => mode == LocalMode.Tutorial;
 
         // Во время раунда новые подключения не принимаются
         public bool GameStarted => IsSpawned && gameStarted.Value;
@@ -90,7 +92,7 @@ namespace RacingProject.Network
                 weather.Value = (byte)(roll < stormChance ? 2 : roll < stormChance + rainChance ? 1 : 0);
             }
             if (soloPending)
-                StartSolo();
+                StartLocalRound();
         }
 
         public override void OnNetworkDespawn()
@@ -111,13 +113,19 @@ namespace RacingProject.Network
         public void StartFreeDrive()
         {
             if (Tutorial || GameStarted) return;
-            FreeDrive = true;
-            StartSolo();
+            mode = LocalMode.FreeDrive;
+            StartLocalRound();
         }
 
         public void StartSolo()
         {
-            Solo = true;
+            if (GameStarted) return;
+            mode = LocalMode.Solo;
+            StartLocalRound();
+        }
+
+        private void StartLocalRound()
+        {
             if (!IsSpawned)
             {
                 soloPending = true;
@@ -128,17 +136,16 @@ namespace RacingProject.Network
 
             isLocalReady = true;
             hostReady.Value = true;
-            gameStarted.Value = true;
-            StartGameRpc();
+            BeginRound();
         }
 
         // Вызывает LanLobby после запуска хоста обучения: полигон подгружается, пока бункер провожает экипаж
         public void StartTutorial()
         {
-            if (Tutorial) return;
-            Tutorial = true;
+            if (Tutorial || GameStarted) return;
+            mode = LocalMode.Tutorial;
             SceneManager.LoadSceneAsync(TutorialCourse.SceneName, LoadSceneMode.Additive);
-            StartSolo();
+            StartLocalRound();
         }
 
         public void OnReadyButtonPressed()
@@ -184,6 +191,11 @@ namespace RacingProject.Network
             if (NetworkManager.ConnectedClientsIds.Count < RequiredPlayers) return;
             if (!hostReady.Value || !clientReady.Value) return;
 
+            BeginRound();
+        }
+
+        private void BeginRound()
+        {
             gameStarted.Value = true;
             StartGameRpc();
         }
@@ -216,38 +228,24 @@ namespace RacingProject.Network
                 if (driverRig != null) driverRig.SetActive(false);
                 if (gunnerRig != null) gunnerRig.SetActive(false);
                 if (soloRig != null) soloRig.SetActive(true);
-                Menu.SetActive(false);
-            }
-            else if (IsServer)
-            {
-                // Хост — водитель
-                TouchColliderPistol.enabled = false;
-                if (driverRig != null)
-                {
-                    DriverBody.SetActive(true);
-                    driverRig.SetActive(true);
-                }
-                if (gunnerRig != null)
-                {
-                    gunnerRig.SetActive(false);
-                }
-                Menu.SetActive(false);
             }
             else
             {
-                // Клиент — пулемётчик
+                bool driver = IsServer;
+                if (driver) TouchColliderPistol.enabled = false;
                 if (driverRig != null)
                 {
-                    driverRig.SetActive(false);
+                    if (driver) DriverBody.SetActive(true);
+                    driverRig.SetActive(driver);
                 }
                 if (gunnerRig != null)
                 {
-                    GunnerBody.SetActive(true);
-                    gunnerRig.SetActive(true);
+                    if (!driver) GunnerBody.SetActive(true);
+                    gunnerRig.SetActive(!driver);
                 }
-                Menu.SetActive(false);
             }
 
+            Menu.SetActive(false);
             // В обучении волн нет: шаги ведёт TutorialCourse
             roundEnemies = Tutorial || FreeDrive ? null : FindFirstObjectByType<EnemyManager>();
             if (roundEnemies != null)

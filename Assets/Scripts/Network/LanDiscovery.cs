@@ -141,10 +141,10 @@ namespace RacingProject.Network
 
         public void Stop()
         {
-            if (socket != null)
-                socket.Close();
+            socket?.Close();
             socket = null;
             announcement = null;
+            broadcastTargets = null;
         }
 
         public void Dispose()

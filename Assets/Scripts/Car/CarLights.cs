@@ -44,6 +44,10 @@ namespace RacingProject.Car
         private bool braking;
         private bool shownBraking = true;
         private float redIntensity, blueIntensity;
+        private bool? shownRed, shownBlue;
+
+        private void OnEnable() => shownRed = shownBlue = null;
+        private void OnValidate() => shownRed = shownBlue = null;
 
         private void Awake()
         {
@@ -88,10 +92,18 @@ namespace RacingProject.Car
             float phase = lightBarOn ? Mathf.Repeat(Time.time / flashPeriod, 1f) : -1f;
             bool red = phase >= 0f && phase < 0.5f && Strobe(phase * 2f);
             bool blue = phase >= 0.5f && Strobe(phase * 2f - 1f);
-            SetLamps(redLamps, red, redColor);
-            SetLamps(blueLamps, blue, blueColor);
-            if (redLight != null) redLight.intensity = red ? redIntensity : 0f;
-            if (blueLight != null) blueLight.intensity = blue ? blueIntensity : 0f;
+            if (shownRed != red)
+            {
+                shownRed = red;
+                SetLamps(redLamps, red, redColor);
+                if (redLight != null) redLight.intensity = red ? redIntensity : 0f;
+            }
+            if (shownBlue != blue)
+            {
+                shownBlue = blue;
+                SetLamps(blueLamps, blue, blueColor);
+                if (blueLight != null) blueLight.intensity = blue ? blueIntensity : 0f;
+            }
         }
 
         private static bool Strobe(float t)

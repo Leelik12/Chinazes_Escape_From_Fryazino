@@ -148,7 +148,10 @@ namespace RacingProject.Enemy
             int closer = 0;
             foreach (var other in Cars)
                 if (other != this && other != null && other.CanAppear &&
-                    (other.transform.position - eye).sqrMagnitude < eyeDistance) closer++;
+                    (other.transform.position - eye).sqrMagnitude < eyeDistance)
+                {
+                    if (++closer == 5) break; // No effect below uses a higher rank.
+                }
             if (closer < 3) PaintCorner(); else wallPool?.Hide();
             if (closer < 2) PaintYardShadow(); else projectedShade?.Hide();
             if (closer < 5) PaintShoulder();

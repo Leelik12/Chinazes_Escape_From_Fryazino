@@ -39,9 +39,6 @@ namespace RacingProject.Telemetry
         private float currentPitch;
         private float currentRoll;
 
-        private float smoothedPitch;
-        private float smoothedRoll;
-
         private HudPanel hudPanel;
         private WaitForSeconds wait;
         private bool sending;
@@ -114,45 +111,14 @@ namespace RacingProject.Telemetry
             float targetRoll = NormalizeAngle(angles.z) * 5f;
 
             // LERP-сглаживание
-            smoothedPitch = Mathf.Lerp(
-                smoothedPitch,
-                targetPitch,
-                smoothingSpeed * WAIT_TIME
-            );
-
-            smoothedRoll = Mathf.Lerp(
-                smoothedRoll,
-                targetRoll,
-                smoothingSpeed * WAIT_TIME
-            );
-            if (smoothedPitch < -16f)
-            {
-                smoothedPitch = -16f;
-            }
-            else if (smoothedPitch > 16f)
-            {
-                smoothedPitch = 16f;
-            }
-            if (smoothedRoll < -16f)
-            {
-                smoothedRoll = -16f;
-            }
-            else if (smoothedRoll > 16f)
-            {
-                smoothedRoll = 16f;
-            }
-            currentPitch = smoothedPitch;
-            currentRoll = smoothedRoll;
-
-            controller.Pitch = smoothedPitch;
-            controller.Roll = smoothedRoll;
+            float blend = smoothingSpeed * WAIT_TIME;
+            currentPitch = Mathf.Clamp(Mathf.Lerp(currentPitch, targetPitch, blend), -16f, 16f);
+            currentRoll = Mathf.Clamp(Mathf.Lerp(currentRoll, targetRoll, blend), -16f, 16f);
+            controller.Pitch = currentPitch;
+            controller.Roll = currentRoll;
         }
 
-        private float NormalizeAngle(float angle)
-        {
-            if (angle > 180f) angle -= 360f;
-            return angle;
-        }
+        private static float NormalizeAngle(float angle) => angle > 180f ? angle - 360f : angle;
 
         // Панель телеметрии FutuRift; сворачивается клавишей hudToggleKey
         private void OnGUI()

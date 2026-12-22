@@ -14,7 +14,6 @@ namespace RacingProject.Hud
         private const float BytesInMb = 1024f * 1024f;
 
         private readonly int intervalMs;
-        private Thread thread;
         private volatile bool running;
 
         private volatile bool available;
@@ -53,15 +52,13 @@ namespace RacingProject.Hud
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
             if (running) return;
             running = true;
-            thread = new Thread(Run) { IsBackground = true, Name = "SystemLoadMonitor" };
-            thread.Start();
+            new Thread(Run) { IsBackground = true, Name = "SystemLoadMonitor" }.Start();
 #endif
         }
 
         public void Dispose()
         {
             running = false;
-            thread = null;
         }
 
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
@@ -108,21 +105,14 @@ namespace RacingProject.Hud
                     gpuTotal = Clamp100((float)gpuAll);
                     gpuProcess = Clamp100((float)gpuOwn);
 
-                    double bytes, unused;
-                    SumArray(dedicatedCounter, null, out bytes, out unused);
-                    vramDedicatedMb = (float)(bytes / BytesInMb);
-                    SumArray(sharedCounter, null, out bytes, out unused);
-                    vramSharedMb = (float)(bytes / BytesInMb);
-                    SumArray(processDedicatedCounter, null, out bytes, out unused);
-                    vramProcessDedicatedMb = (float)(bytes / BytesInMb);
-                    SumArray(processSharedCounter, null, out bytes, out unused);
-                    vramProcessSharedMb = (float)(bytes / BytesInMb);
+                    vramDedicatedMb = CounterMegabytes(dedicatedCounter);
+                    vramSharedMb = CounterMegabytes(sharedCounter);
+                    vramProcessDedicatedMb = CounterMegabytes(processDedicatedCounter);
+                    vramProcessSharedMb = CounterMegabytes(processSharedCounter);
 
-                    // Процессорное время игры за интервал, поделённое на время всех ядер
                     long processorTime = ProcessorTime100Ns(process);
                     double elapsedMs = stopwatch.Elapsed.TotalMilliseconds;
-                    stopwatch.Reset();
-                    stopwatch.Start();
+                    stopwatch.Restart();
                     if (elapsedMs > 0)
                         cpuProcess = Clamp100((float)((processorTime - lastProcessorTime) / 10000.0 / (elapsedMs * cores) * 100.0));
                     lastProcessorTime = processorTime;
@@ -189,41 +179,33 @@ namespace RacingProject.Hud
         {
             total = 0;
             own = 0;
-            var adapters = new System.Collections.Generic.Dictionary<string, double[]>();
-            ForEachItem(counter, (name, value) =>
+            var adapters = new System.Collections.Generic.Dictionary<string, (double Total, double Own)>();
+            ForEachItem(counter, (namePtr, value) =>
             {
+                string name = Marshal.PtrToStringUni(namePtr);
                 int start = name.IndexOf("luid_", StringComparison.Ordinal);
                 int end = start >= 0 ? name.IndexOf("_phys", start, StringComparison.Ordinal) : -1;
                 string adapter = start >= 0 && end > start ? name.Substring(start, end - start) : string.Empty;
 
-                double[] sums;
-                if (!adapters.TryGetValue(adapter, out sums))
-                    adapters[adapter] = sums = new double[2];
-                sums[0] += value;
-                if (name.Contains(ownTag)) sums[1] += value;
+                adapters.TryGetValue(adapter, out var sums);
+                adapters[adapter] = (sums.Total + value, sums.Own + (name.Contains(ownTag) ? value : 0));
             });
 
-            foreach (double[] sums in adapters.Values)
+            foreach (var sums in adapters.Values)
             {
-                if (sums[0] > total) total = sums[0];
-                if (sums[1] > own) own = sums[1];
+                if (sums.Total > total) total = sums.Total;
+                if (sums.Own > own) own = sums.Own;
             }
         }
 
-        // Сумма по всем экземплярам счётчика с подстановкой; own — по экземплярам, в имени которых есть ownTag
-        private static void SumArray(IntPtr counter, string ownTag, out double total, out double own)
+        private static float CounterMegabytes(IntPtr counter)
         {
-            double sum = 0, ownSum = 0;
-            ForEachItem(counter, (name, value) =>
-            {
-                sum += value;
-                if (ownTag != null && name.Contains(ownTag)) ownSum += value;
-            });
-            total = sum;
-            own = ownSum;
+            double bytes = 0;
+            ForEachItem(counter, (_, value) => bytes += value);
+            return (float)(bytes / BytesInMb);
         }
 
-        private static void ForEachItem(IntPtr counter, Action<string, double> action)
+        private static void ForEachItem(IntPtr counter, Action<IntPtr, double> action)
         {
             if (counter == IntPtr.Zero) return;
 
@@ -236,12 +218,12 @@ namespace RacingProject.Hud
             {
                 if (PdhGetFormattedCounterArray(counter, PdhFmtDouble | PdhFmtNoCap100, ref bufferSize, out itemCount, buffer) != 0) return;
 
-                int itemSize = Marshal.SizeOf(typeof(PdhFmtCounterValueItem));
+                int itemSize = Marshal.SizeOf<PdhFmtCounterValueItem>();
                 for (int i = 0; i < itemCount; i++)
                 {
-                    var item = (PdhFmtCounterValueItem)Marshal.PtrToStructure(new IntPtr(buffer.ToInt64() + i * itemSize), typeof(PdhFmtCounterValueItem));
+                    var item = Marshal.PtrToStructure<PdhFmtCounterValueItem>(IntPtr.Add(buffer, i * itemSize));
                     if (item.CStatus != 0) continue;
-                    action(Marshal.PtrToStringUni(item.Name), item.DoubleValue);
+                    action(item.Name, item.DoubleValue);
                 }
             }
             finally

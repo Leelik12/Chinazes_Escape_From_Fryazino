@@ -22,58 +22,35 @@ namespace RacingProject
 
         private void Start()
         {
-            if (healthSlider != null)
-            {
-                targetHealthValue = healthSlider.value;
-                UpdateHealthColor();
-            }
-
-            if (overheatSlider != null)
-            {
-                targetOverheatValue = overheatSlider.value;
-                UpdateOverheatColor();
-            }
+            if (healthSlider) targetHealthValue = healthSlider.value;
+            if (overheatSlider) targetOverheatValue = overheatSlider.value;
+            Update();
         }
 
         private void Update()
         {
-            if (healthSlider != null && healthFillImage != null)
-            {
-                healthSlider.value = Mathf.Lerp(healthSlider.value, targetHealthValue, Time.deltaTime * healthUpdateSpeed);
-                UpdateHealthColor();
-            }
-
-            if (overheatSlider != null && overheatFillImage != null)
-            {
-                overheatSlider.value = Mathf.Lerp(overheatSlider.value, targetOverheatValue, Time.deltaTime * overheatUpdateSpeed);
-                UpdateOverheatColor();
-            }
+            UpdateBar(healthSlider, healthFillImage, healthGradient, targetHealthValue, healthUpdateSpeed);
+            UpdateBar(overheatSlider, overheatFillImage, overheatGradient, targetOverheatValue, overheatUpdateSpeed);
         }
 
-        // === HEALTH ===
+        private static void UpdateBar(Slider slider, Image fill, Gradient gradient, float target, float speed)
+        {
+            if (!slider || !fill) return;
+            slider.value = Mathf.Lerp(slider.value, target, Time.deltaTime * speed);
+            if (gradient != null) fill.color = gradient.Evaluate(slider.normalizedValue);
+        }
+
         public void SetHealth(float currentHealth, float maxHealth)
         {
             if (healthSlider == null) return;
-            targetHealthValue = Mathf.Clamp01(currentHealth / maxHealth) * healthSlider.maxValue;
+            targetHealthValue = maxHealth > 0f ? Mathf.Clamp01(currentHealth / maxHealth) * healthSlider.maxValue : 0f;
         }
 
-        private void UpdateHealthColor()
-        {
-            float normalized = healthSlider.normalizedValue;
-            healthFillImage.color = healthGradient.Evaluate(normalized);
-        }
-
-        // === OVERHEAT ===
         public void SetOverheat(float currentHeat, float maxHeat)
         {
             if (overheatSlider == null) return;
-            targetOverheatValue = Mathf.Clamp01(currentHeat / maxHeat) * overheatSlider.maxValue;
+            targetOverheatValue = maxHeat > 0f ? Mathf.Clamp01(currentHeat / maxHeat) * overheatSlider.maxValue : 0f;
         }
 
-        private void UpdateOverheatColor()
-        {
-            float normalized = overheatSlider.normalizedValue;
-            overheatFillImage.color = overheatGradient.Evaluate(normalized);
-        }
     }
 }

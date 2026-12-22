@@ -188,11 +188,7 @@ namespace RacingProject.Turret
                 currentHeat -= heatCooldownRate * Time.deltaTime;
                 if (currentHeat < 0f) currentHeat = 0f;
 
-                if (heatSlider != null)
-                    heatSlider.value = currentHeat;
-
-                if (uiGradient != null)
-                    uiGradient.SetOverheat(currentHeat, maxHeat);
+                UpdateHeatDisplay();
             }
 
             if (isOverheated && currentHeat <= 5f)
@@ -202,8 +198,7 @@ namespace RacingProject.Turret
         // --- Стрельба ---
         private void HandleFireInput()
         {
-
-            bool useDesktopAim = !ViewModeService.IsVR && desktopAim != null && desktopAim.isActiveAndEnabled;
+            bool useDesktopAim = DesktopGunnerAim.IsActive(desktopAim);
             bool firePressed = useDesktopAim
                 ? desktopAim.FirePressed
                 : RightTrigger.action.ReadValue<float>() > 0.8f;
@@ -236,12 +231,14 @@ namespace RacingProject.Turret
                     Debug.Log("Оружие перегрелось!");
                 }
 
-                if (heatSlider != null)
-                    heatSlider.value = currentHeat;
-
-                if (uiGradient != null)
-                    uiGradient.SetOverheat(currentHeat, maxHeat);
+                UpdateHeatDisplay();
             }
+        }
+
+        private void UpdateHeatDisplay()
+        {
+            if (heatSlider != null) heatSlider.value = currentHeat;
+            if (uiGradient != null) uiGradient.SetOverheat(currentHeat, maxHeat);
         }
 
         private void ShootLocal(Vector3 origin, Vector3 direction)
@@ -272,7 +269,6 @@ namespace RacingProject.Turret
                 }
             }
         }
-
 
         // Разброс растёт с нагревом ствола: короткими очередями стрелять точнее
         private Vector3 ApplySpread(Vector3 direction)

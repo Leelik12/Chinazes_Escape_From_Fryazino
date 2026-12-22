@@ -28,6 +28,7 @@ namespace RacingProject.Management
         private string[] lastText;
         private float[] typeStart;
         private float seed;
+        private long clockSecond = -1;
 
         private void Awake()
         {
@@ -48,9 +49,20 @@ namespace RacingProject.Management
             if (content != null)
                 content.alpha = 1f - flicker * Mathf.PerlinNoise(seed, t * 9f);
             if (clock != null)
-                clock.text = DateTime.Now.ToString("HH:mm:ss");
+            {
+                DateTime now = DateTime.Now;
+                long second = now.Ticks / TimeSpan.TicksPerSecond;
+                if (second != clockSecond)
+                {
+                    clockSecond = second;
+                    clock.text = now.ToString("HH:mm:ss");
+                }
+            }
             if (cursor != null)
-                cursor.enabled = Mathf.Repeat(t, 1f) < 0.55f;
+            {
+                bool show = Mathf.Repeat(t, 1f) < 0.55f;
+                if (cursor.enabled != show) cursor.enabled = show;
+            }
 
             for (int i = 0; i < typed.Length; i++)
             {
@@ -61,8 +73,8 @@ namespace RacingProject.Management
                     lastText[i] = text.text;
                     typeStart[i] = t;
                 }
-                int visible = Mathf.FloorToInt((t - typeStart[i]) * typeSpeed);
-                text.maxVisibleCharacters = Mathf.Max(0, visible);
+                int visible = Mathf.Clamp(Mathf.FloorToInt((t - typeStart[i]) * typeSpeed), 0, text.text?.Length ?? 0);
+                if (text.maxVisibleCharacters != visible) text.maxVisibleCharacters = visible;
             }
         }
     }

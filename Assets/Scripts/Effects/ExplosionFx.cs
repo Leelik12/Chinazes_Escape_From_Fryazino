@@ -18,8 +18,8 @@ namespace RacingProject.Effects
 
         private class Wave
         {
-            public Transform ring;
-            public Transform heat;
+            public MeshRenderer ring;
+            public MeshRenderer heat;
             public float start;
             public float radius;
         }
@@ -32,8 +32,7 @@ namespace RacingProject.Effects
         private Mesh sphere;
         private readonly List<Wave> waves = new List<Wave>();
         private readonly Queue<Wave> freeWaves = new Queue<Wave>();
-        private readonly List<Transform> scorches = new List<Transform>();
-        private readonly List<float> scorchTimes = new List<float>();
+        private readonly (MeshRenderer renderer, float start)[] scorches = new (MeshRenderer, float)[MaxScorches];
         private int nextScorch;
         private MaterialPropertyBlock block;
 
@@ -81,11 +80,11 @@ namespace RacingProject.Effects
             Wave wave = freeWaves.Count > 0 ? freeWaves.Dequeue() : CreateWave();
             wave.ring.gameObject.SetActive(true);
             // Квад лицом вверх по нормали земли, чуть выше неё
-            wave.ring.SetPositionAndRotation(ground + normal * 0.15f, Quaternion.LookRotation(-normal) * Quaternion.Euler(0f, 0f, Random.Range(0f, 360f)));
-            wave.ring.localScale = Vector3.one * radius * 2f;
+            wave.ring.transform.SetPositionAndRotation(ground + normal * 0.15f, Quaternion.LookRotation(-normal) * Quaternion.Euler(0f, 0f, Random.Range(0f, 360f)));
+            wave.ring.transform.localScale = Vector3.one * radius * 2f;
             bool heat = wave.heat != null && OpaqueTextureAvailable();
             wave.heat?.gameObject.SetActive(heat);
-            if (heat) wave.heat.position = center + Vector3.up * 1f;
+            if (heat) wave.heat.transform.position = center + Vector3.up * 1f;
             wave.start = Time.time;
             wave.radius = radius;
             waves.Add(wave);
@@ -93,13 +92,13 @@ namespace RacingProject.Effects
 
         private Wave CreateWave()
         {
-            var wave = new Wave { ring = CreateRenderer("Shockwave", quad, ringMaterial).transform };
+            var wave = new Wave { ring = CreateRenderer("Shockwave", quad, ringMaterial) };
             if (heatMaterial != null && sphere != null)
-                wave.heat = CreateRenderer("HeatHaze", sphere, heatMaterial).transform;
+                wave.heat = CreateRenderer("HeatHaze", sphere, heatMaterial);
             return wave;
         }
 
-        private GameObject CreateRenderer(string name, Mesh mesh, Material material)
+        private MeshRenderer CreateRenderer(string name, Mesh mesh, Material material)
         {
             var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
             go.transform.SetParent(transform, false);
@@ -108,7 +107,7 @@ namespace RacingProject.Effects
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
-            return go;
+            return renderer;
         }
 
         // Марево берёт снимок сцены; на слабом качестве (Mobile) его нет, и сфера была бы чёрной
@@ -127,13 +126,13 @@ namespace RacingProject.Effects
                 float ringT = Mathf.Clamp01(age / WaveTime);
                 // Кольцо быстро вылетает и тормозит
                 block.SetFloat("_Progress", 1f - (1f - ringT) * (1f - ringT));
-                wave.ring.GetComponent<MeshRenderer>().SetPropertyBlock(block);
+                wave.ring.SetPropertyBlock(block);
                 if (wave.heat != null && wave.heat.gameObject.activeSelf)
                 {
                     float heatT = Mathf.Clamp01(age / HeatTime);
-                    wave.heat.localScale = Vector3.one * wave.radius * Mathf.Lerp(0.3f, 1.1f, Mathf.Sqrt(heatT));
+                    wave.heat.transform.localScale = Vector3.one * wave.radius * Mathf.Lerp(0.3f, 1.1f, Mathf.Sqrt(heatT));
                     block.SetFloat("_Progress", heatT);
-                    wave.heat.GetComponent<MeshRenderer>().SetPropertyBlock(block);
+                    wave.heat.SetPropertyBlock(block);
                 }
                 if (age < Mathf.Max(WaveTime, HeatTime)) continue;
                 wave.ring.gameObject.SetActive(false);
@@ -142,15 +141,20 @@ namespace RacingProject.Effects
                 freeWaves.Enqueue(wave);
             }
 
-            for (int i = 0; i < scorches.Count; i++)
+            float now = Time.time;
+            for (int i = 0; i < scorches.Length; i++)
             {
-                if (scorches[i] == null) continue;
-                float age = Time.time - scorchTimes[i];
-                if (age < ScorchFadeAfter) continue;
+                ref var slot = ref scorches[i];
+                float age = now - slot.start;
+                if (age < ScorchFadeAfter || !slot.renderer) continue;
                 float k = 1f - Mathf.Clamp01((age - ScorchFadeAfter) / 20f);
                 block.SetColor("_BaseColor", new Color(1f, 1f, 1f, k));
-                scorches[i].GetComponent<MeshRenderer>().SetPropertyBlock(block);
-                if (k <= 0f) scorches[i].gameObject.SetActive(false);
+                slot.renderer.SetPropertyBlock(block);
+                if (k <= 0f)
+                {
+                    slot.renderer.gameObject.SetActive(false);
+                    slot.start = float.PositiveInfinity;
+                }
             }
             block.Clear();
         }
@@ -159,27 +163,22 @@ namespace RacingProject.Effects
         private void SpawnScorch(Vector3 point, Vector3 normal, float size)
         {
             if (scorchMaterial == null || quad == null) return;
-            if (scorches.Count < MaxScorches)
-            {
-                scorches.Add(null);
-                scorchTimes.Add(0f);
-            }
-            nextScorch %= scorches.Count;
-            Transform scorch = scorches[nextScorch];
+            ref var slot = ref scorches[nextScorch];
+            MeshRenderer scorch = slot.renderer;
             if (scorch == null)
             {
-                scorch = CreateRenderer("Scorch", quad, scorchMaterial).transform;
+                scorch = CreateRenderer("Scorch", quad, scorchMaterial);
                 // В сцене, а не под этим объектом: при смене сцены подпалины уходят вместе с ней
-                scorch.SetParent(null, true);
+                scorch.transform.SetParent(null, true);
                 UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(scorch.gameObject, UnityEngine.SceneManagement.SceneManager.GetActiveScene());
-                scorches[nextScorch] = scorch;
+                slot.renderer = scorch;
             }
             scorch.gameObject.SetActive(true);
-            scorch.GetComponent<MeshRenderer>().SetPropertyBlock(null);
-            scorch.SetPositionAndRotation(point + normal * 0.03f, Quaternion.LookRotation(-normal) * Quaternion.Euler(0f, 0f, Random.Range(0f, 360f)));
-            scorch.localScale = Vector3.one * size;
-            scorchTimes[nextScorch] = Time.time;
-            nextScorch++;
+            scorch.SetPropertyBlock(null);
+            scorch.transform.SetPositionAndRotation(point + normal * 0.03f, Quaternion.LookRotation(-normal) * Quaternion.Euler(0f, 0f, Random.Range(0f, 360f)));
+            scorch.transform.localScale = Vector3.one * size;
+            slot.start = Time.time;
+            nextScorch = (nextScorch + 1) % MaxScorches;
         }
     }
 }

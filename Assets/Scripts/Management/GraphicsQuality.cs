@@ -99,7 +99,7 @@ namespace RacingProject.Management
             else
                 PlayerPrefs.SetInt(KeyPrefix + option, Mathf.Clamp(value, 0, Count(option) - 1));
             PlayerPrefs.Save();
-            Apply();
+            ApplyOption(option);
         }
 
         public static string[] OptionLabels(Option option)
@@ -111,7 +111,7 @@ namespace RacingProject.Management
             return names;
         }
 
-        public static int Count(Option option) => OptionLabels(option).Length;
+        public static int Count(Option option) => option == Option.Resolution ? Resolutions().Count : Labels[option].Length;
 
         // Номер пресета, которому совпадают все параметры, или −1 («Своё»)
         public static int Preset
@@ -129,7 +129,14 @@ namespace RacingProject.Management
             }
         }
 
-        public static string PresetName => Preset >= 0 ? PresetNames[Preset] : CustomPresetName;
+        public static string PresetName
+        {
+            get
+            {
+                int preset = Preset;
+                return preset >= 0 ? PresetNames[preset] : CustomPresetName;
+            }
+        }
 
         public static void SetPreset(int preset)
         {
@@ -152,11 +159,13 @@ namespace RacingProject.Management
             SceneManager.sceneLoaded += OnSceneLoaded;
             Application.quitting -= RestoreAsset;
             Application.quitting += RestoreAsset;
-            ViewModeService.Changed += mode => Apply();
+            ViewModeService.Changed -= OnViewModeChanged;
+            ViewModeService.Changed += OnViewModeChanged;
             Apply();
         }
 
         private static void OnSceneLoaded(Scene scene, LoadSceneMode mode) => Apply();
+        private static void OnViewModeChanged(ViewMode mode) => Apply();
 
         public static void Apply()
         {
@@ -165,6 +174,32 @@ namespace RacingProject.Management
             ApplyTerrains();
             ApplyCameras();
             ApplyDisplay();
+            Changed?.Invoke();
+        }
+
+        // Each settings row changes only the subsystem that owns it. A scene/mode/preset change still applies everything.
+        private static void ApplyOption(Option option)
+        {
+            switch (option)
+            {
+                case Option.RenderScale:
+                case Option.Ssao:
+                    ApplyPipeline(); break;
+                case Option.AntiAliasing:
+                case Option.Shadows:
+                    ApplyPipeline(); ApplyCameras(); break;
+                case Option.PostProcessing:
+                    ApplyCameras(); break;
+                case Option.Textures:
+                case Option.Anisotropic:
+                case Option.Detail:
+                    ApplyQuality(); break;
+                case Option.Grass:
+                case Option.Trees:
+                    ApplyTerrains(); break;
+                default:
+                    ApplyDisplay(); break;
+            }
             Changed?.Invoke();
         }
 
@@ -201,11 +236,12 @@ namespace RacingProject.Management
         private static void ApplyTerrains()
         {
             int grass = Get(Option.Grass);
+            float billboard = TreeBillboard[Get(Option.Trees)];
             foreach (Terrain terrain in Terrain.activeTerrains)
             {
                 terrain.detailObjectDistance = GrassDistance[grass];
                 terrain.detailObjectDensity = GrassDensity[grass];
-                terrain.treeBillboardDistance = TreeBillboard[Get(Option.Trees)];
+                terrain.treeBillboardDistance = billboard;
             }
         }
 

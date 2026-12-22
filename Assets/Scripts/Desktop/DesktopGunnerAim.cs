@@ -1,5 +1,6 @@
 ﻿using UnityEngine;
 using UnityEngine.InputSystem;
+using RacingProject.Management;
 
 namespace RacingProject.Desktop
 {
@@ -28,6 +29,9 @@ namespace RacingProject.Desktop
         [SerializeField] private Transform ignoreRoot;
 
         private readonly RaycastHit[] hits = new RaycastHit[32];
+
+        internal static bool IsActive(DesktopGunnerAim aim) =>
+            !ViewModeService.IsVR && aim != null && aim.isActiveAndEnabled;
 
         public Vector3 AimPoint { get; private set; }
         // Пока курсор свободен (нажат Esc), клик возвращает захват, а не стреляет

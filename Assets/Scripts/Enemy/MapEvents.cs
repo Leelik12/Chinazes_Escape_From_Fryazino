@@ -126,7 +126,7 @@ namespace RacingProject.Enemy
         private bool StartDrop()
         {
             if (rocketCrates == null && repairKits == null) return false;
-            if (!RoadPoint(carHealth.transform.position, dropDistance, out Vector3 point)) return false;
+            if (!RoadNetwork.TryPickPoint(carHealth.transform.position, dropDistance, out Vector3 point)) return false;
             pending = Pending.Drop;
             pendingAt = Time.time + dropDelay;
             pendingPoint = point;
@@ -178,30 +178,6 @@ namespace RacingProject.Enemy
             if (radio != null) radio.SayObjective(text);
         }
 
-        private string Where(Vector3 position)
-        {
-            Vector3 to = position - carHealth.transform.position;
-            to.y = 0f;
-            return $"в {Mathf.RoundToInt(to.magnitude / 10f) * 10} м {RadioChatter.CompassTo(to)}";
-        }
-
-        private static bool RoadPoint(Vector3 from, Vector2 range, out Vector3 result)
-        {
-            result = from;
-            RoadNetwork roads = RoadNetwork.Instance;
-            if (roads == null || roads.Roads == null) return false;
-            var candidates = new List<Vector3>();
-            foreach (RoadNetwork.Road road in roads.Roads)
-                foreach (Vector3 p in road.points)
-                {
-                    Vector3 d = p - from;
-                    d.y = 0f;
-                    float distance = d.magnitude;
-                    if (distance >= range.x && distance <= range.y) candidates.Add(p);
-                }
-            if (candidates.Count == 0) return false;
-            result = candidates[Random.Range(0, candidates.Count)];
-            return true;
-        }
+        private string Where(Vector3 position) => RadioChatter.DistanceAndBearing(position - carHealth.transform.position);
     }
 }

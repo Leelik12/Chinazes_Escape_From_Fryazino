@@ -13,7 +13,7 @@ namespace RacingProject.Audio
             get
             {
                 if (cached != null && cached.isActiveAndEnabled) return cached;
-                if (Time.unscaledTime < nextSearch) return cached != null && cached.isActiveAndEnabled ? cached : null;
+                if (Time.unscaledTime < nextSearch) return null;
                 nextSearch = Time.unscaledTime + 0.5f;
                 cached = null;
                 foreach (AudioListener listener in Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None))

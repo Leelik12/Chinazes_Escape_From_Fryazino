@@ -50,6 +50,7 @@ namespace RacingProject.Effects
         private Material sky;
         // 0 — закат, 1 — ночь
         private float night;
+        private float lastUpdate = float.NaN;
 
         public static float Night { get; private set; }
 
@@ -91,7 +92,11 @@ namespace RacingProject.Effects
             // Новый забег — сразу снова закат, а не медленный рассвет
             if (target < night - 0.2f) night = target;
             else night = Mathf.MoveTowards(night, target, Time.deltaTime / Mathf.Max(0.1f, blendTime) / Mathf.Max(1, nightWave - 1));
+            // Weather owns the sun/ambient between transitions (including bunker exit).
+            // Without a weather controller this component must still restore ambient itself.
+            if (weather != null && night == lastUpdate) return;
             Apply(night);
+            lastUpdate = night;
         }
 
         // Закат → сумерки (свет сцены) → ночь

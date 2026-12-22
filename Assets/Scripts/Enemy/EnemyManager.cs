@@ -369,7 +369,7 @@ namespace RacingProject.Enemy
             foreach (var spawn in initialSpawnPoints)
             {
                 Debug.Log($"[EnemyManager] Сервер спавнит врага в {spawn.name}");
-                SpawnEnemyAt(spawn.position, spawn.rotation);
+                SpawnEnemyAt(enemyPrefab, spawn.position, spawn.rotation);
             }
 
             // Ещё несколько врагов стартовой волны подъезжают с обычных точек спавна
@@ -380,11 +380,6 @@ namespace RacingProject.Enemy
                 StartCoroutine(SpawnReinforcements(wavePoints));
             }
             BeginWave(initialSpawnPoints.Length + pendingReinforcements);
-        }
-
-        private GameObject SpawnEnemyAt(Vector3 position, Quaternion rotation)
-        {
-            return SpawnEnemyAt(enemyPrefab, position, rotation);
         }
 
         private GameObject SpawnEnemyAt(GameObject prefab, Vector3 position, Quaternion rotation)
@@ -824,6 +819,9 @@ namespace RacingProject.Enemy
         private readonly List<EnemyCarController> slotCandidates = new List<EnemyCarController>();
         private readonly List<float> slotBearings = new List<float>();
 
+        private readonly bool[] takenSlot = new bool[SlotAngles.Length];
+        private bool[] done = System.Array.Empty<bool>();
+
         private void AssignSlots()
         {
             if (carHealth == null) return;
@@ -848,8 +846,12 @@ namespace RacingProject.Enemy
             }
 
             int count = Mathf.Min(slotCandidates.Count, SlotAngles.Length);
-            var takenSlot = new bool[count];
-            var done = new bool[slotCandidates.Count];
+            if (count == 0) return;
+            System.Array.Clear(takenSlot, 0, count);
+            if (done.Length < slotCandidates.Count)
+                done = new bool[slotCandidates.Capacity];
+            else
+                System.Array.Clear(done, 0, slotCandidates.Count);
             // Жадно: пара «враг — место» с наименьшей разницей углов, пока места не кончатся
             for (int n = 0; n < count; n++)
             {

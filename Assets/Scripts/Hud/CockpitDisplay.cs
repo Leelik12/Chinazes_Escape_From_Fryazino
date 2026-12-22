@@ -62,6 +62,26 @@ namespace RacingProject.Hud
         private int shownCombo = -1;
         private int shownRockets = -1;
         private int shownDamage = -1;
+        private InstrumentText speedText, healthGaugeText, healthBarText, heatText, bossText;
+
+        // Keep the needle/fill updates continuous, but only format a number when its visible text changes.
+        private struct InstrumentText
+        {
+            private int number;
+            private string prefix, suffix, text;
+
+            public string Format(int value, string before = null, string after = null)
+            {
+                if (text == null || value != number || before != prefix || after != suffix)
+                {
+                    number = value;
+                    prefix = before;
+                    suffix = after;
+                    text = string.Concat(before, value.ToString(), after);
+                }
+                return text;
+            }
+        }
 
         private static readonly Color CrewAmber = new Color(1f, 0.72f, 0.36f);
         private static readonly Color CrewRed = new Color(1f, 0.42f, 0.31f);
@@ -191,7 +211,7 @@ namespace RacingProject.Hud
             if (speedGauge != null)
             {
                 float speed = car.SpeedKmh;
-                speedGauge.SetValue(speed / maxSpeedKmh, Mathf.RoundToInt(speed).ToString());
+                speedGauge.SetValue(speed / maxSpeedKmh, speedText.Format(Mathf.RoundToInt(speed)));
             }
 
             if (gearText != null && car.CurrentGear != shownGear)
@@ -210,7 +230,6 @@ namespace RacingProject.Hud
 
             float value = (float)health.CurrentHealth / health.MaxHealth;
             bool active = LocalPlayerRole.Current != PlayerRole.None && !health.IsDead && !DeathReplay.Active;
-            string valueText = Mathf.CeilToInt(value * 100f) + "%";
             if (active && value <= 0.25f && healthKnown && !criticalLatched)
                 criticalSince = Time.time;
             if (!active || value >= 0.29f) criticalLatched = false;
@@ -231,11 +250,12 @@ namespace RacingProject.Hud
                 originalGaugeAlpha = gaugeFader.alpha;
             }
             if (gaugeFader != null) gaugeFader.alpha = originalGaugeAlpha * (1f - dip);
-            if (healthGauge != null) healthGauge.SetValue(value, valueText);
+            int percent = Mathf.CeilToInt(value * 100f);
+            if (healthGauge != null) healthGauge.SetValue(value, healthGaugeText.Format(percent, after: "%"));
             if (healthBar != null)
             {
-                if (repairing) valueText = "<color=#9BECC1>РЕМОНТ  " + valueText + "</color>";
-                else if (criticalLatched && active) valueText = "<color=#FF886E>" + valueText + "</color>";
+                string prefix = repairing ? "<color=#9BECC1>РЕМОНТ  " : criticalLatched && active ? "<color=#FF886E>" : null;
+                string valueText = healthBarText.Format(percent, prefix, prefix == null ? "%" : "%</color>");
                 // The old warning blink fades the numeric instrument repeatedly; persistent tint is enough.
                 healthBar.SetValue(value, valueText, false);
             }
@@ -246,8 +266,8 @@ namespace RacingProject.Hud
             if (gun == null) return;
 
             float heat = gun.Heat01;
-            string text = Mathf.RoundToInt(heat * 100f) + "%";
-            if (heatGauge != null) heatGauge.SetValue(heat, text);
+            if (heatGauge != null)
+                heatGauge.SetValue(heat, heatText.Format(Mathf.RoundToInt(heat * 100f), after: "%"));
             if (heatBar != null) heatBar.SetValue(heat, null, gun.IsOverheated);
 
             if (overheatWarning != null)
@@ -387,7 +407,7 @@ namespace RacingProject.Hud
             if (bossRoot != null && bossRoot.activeSelf != hasBoss)
                 bossRoot.SetActive(hasBoss);
             if (hasBoss && bossBar != null)
-                bossBar.SetValue(boss, Mathf.CeilToInt(boss * 100f) + "%");
+                bossBar.SetValue(boss, bossText.Format(Mathf.CeilToInt(boss * 100f), after: "%"));
         }
 
         private static void SetNumber(TMP_Text text, int value, ref int shown)

@@ -117,14 +117,14 @@ namespace RacingProject.Desktop
             deathBlend = 0f;
             trauma = 0f;
             tilt = 0f;
-            SetCursorLocked(true);
+            DesktopCameraLook.SetCursorLocked(true);
         }
 
         private void OnDisable()
         {
             if (health != null) health.OnDamageTaken -= OnDamage;
             if (cam != null) cam.fieldOfView = baseFov;
-            SetCursorLocked(false);
+            DesktopCameraLook.SetCursorLocked(false);
         }
 
         private void OnDamage(int damage)
@@ -151,7 +151,7 @@ namespace RacingProject.Desktop
                 UpdateDeathOrbit();
                 return;
             }
-            if (mouse != null && UpdateCursorLock(mouse))
+            if (mouse != null && DesktopCameraLook.UpdateCursorLock(mouse))
             {
                 Vector2 delta = mouse.delta.ReadValue() * sensitivity;
                 yaw += delta.x;
@@ -271,20 +271,5 @@ namespace RacingProject.Desktop
             return Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
         }
 
-        // Возвращает true, если курсор захвачен и мышь управляет камерой
-        private static bool UpdateCursorLock(Mouse mouse)
-        {
-            if (PauseMenu.BlocksInput) return false;
-            if (Cursor.lockState != CursorLockMode.Locked && mouse.leftButton.wasPressedThisFrame)
-                SetCursorLocked(true);
-
-            return Cursor.lockState == CursorLockMode.Locked;
-        }
-
-        private static void SetCursorLocked(bool locked)
-        {
-            Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
-            Cursor.visible = !locked;
-        }
     }
 }

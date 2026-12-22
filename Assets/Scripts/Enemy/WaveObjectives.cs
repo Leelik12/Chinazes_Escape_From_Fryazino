@@ -84,7 +84,6 @@ namespace RacingProject.Enemy
         private Vector3 lastCarPosition;
         private float carSpeed;
         private readonly List<GameObject> convoy = new List<GameObject>();
-        private readonly List<Vector3> candidates = new List<Vector3>();
 
         private Transform beacon;
         private Renderer beaconColumn;
@@ -140,17 +139,17 @@ namespace RacingProject.Enemy
             switch (next)
             {
                 case Kind.Fuel:
-                    if (!RoadPoint(car, pickupDistance, out target) || !RoadPoint(target, deliveryDistance, out delivery)) return;
+                    if (!RoadNetwork.TryPickPoint(car, pickupDistance, out target) || !RoadNetwork.TryPickPoint(target, deliveryDistance, out delivery)) return;
                     deadline = Time.time + fuelTime;
                     text = $"«Тахо», на дороге бочка солярки, {Where(target)}. Заберите и довезите до блокпоста. Не бейте машину — рванёт!";
                     break;
                 case Kind.Hold:
-                    if (!RoadPoint(car, pickupDistance, out target)) return;
+                    if (!RoadNetwork.TryPickPoint(car, pickupDistance, out target)) return;
                     deadline = Time.time + holdTime;
                     text = $"Нужно удержать блокпост {Where(target)}: {Mathf.RoundToInt(holdSeconds)} секунд, пока подтянутся наши.";
                     break;
                 case Kind.Wounded:
-                    if (!RoadPoint(car, pickupDistance, out target) || !RoadPoint(target, deliveryDistance, out delivery)) return;
+                    if (!RoadNetwork.TryPickPoint(car, pickupDistance, out target) || !RoadNetwork.TryPickPoint(target, deliveryDistance, out delivery)) return;
                     deadline = Time.time + woundedTime;
                     text = $"У нас раненый {Where(target)}. Остановитесь рядом, заберите и везите в санчасть. Аккуратно!";
                     break;
@@ -295,34 +294,12 @@ namespace RacingProject.Enemy
             return count > 0 ? sum / count : target;
         }
 
-        private string Where(Vector3 position)
-        {
-            Vector3 to = position - carHealth.transform.position;
-            return $"в {Mathf.RoundToInt(Flat(to) / 10f) * 10} м {RadioChatter.CompassTo(to)}";
-        }
+        private string Where(Vector3 position) => RadioChatter.DistanceAndBearing(position - carHealth.transform.position);
 
         private static float Flat(Vector3 v)
         {
             v.y = 0f;
             return v.magnitude;
-        }
-
-        // Случайная точка дороги на нужном расстоянии от from
-        private bool RoadPoint(Vector3 from, Vector2 range, out Vector3 result)
-        {
-            result = from;
-            RoadNetwork roads = RoadNetwork.Instance;
-            if (roads == null || roads.Roads == null) return false;
-            candidates.Clear();
-            foreach (RoadNetwork.Road road in roads.Roads)
-                foreach (Vector3 p in road.points)
-                {
-                    float d = Flat(p - from);
-                    if (d >= range.x && d <= range.y) candidates.Add(p);
-                }
-            if (candidates.Count == 0) return false;
-            result = candidates[Random.Range(0, candidates.Count)];
-            return true;
         }
 
         // ---------- у всех: маяк и строка задания ----------

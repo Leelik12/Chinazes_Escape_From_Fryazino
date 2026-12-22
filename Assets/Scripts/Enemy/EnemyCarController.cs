@@ -153,6 +153,7 @@ namespace RacingProject.Enemy
 
         // Путь NavMesh и точка, куда он ведёт
         private NavMeshPath path;
+        private Vector3[] pathCornerBuffer = new Vector3[32];
         private readonly List<Vector3> corners = new List<Vector3>();
         private readonly List<Vector3> rawCorners = new List<Vector3>();
         private int agentTypeId;
@@ -202,6 +203,47 @@ namespace RacingProject.Enemy
         private float remoteWheelSpin;
         private Vector3 lastRemotePosition;
 
+        private static readonly List<EnemyCarController> instances = new List<EnemyCarController>();
+        private static bool seedInstances = true;
+
+        // A disabled controller on an active vehicle is still visible to peer-local effects.
+        internal static IReadOnlyList<EnemyCarController> Instances
+        {
+            get
+            {
+                if (seedInstances)
+                {
+                    instances.Clear();
+                    instances.AddRange(FindObjectsByType<EnemyCarController>(FindObjectsInactive.Include, FindObjectsSortMode.None));
+                    seedInstances = false;
+                }
+                else
+                {
+                    // A never-activated object can be destroyed without receiving OnDestroy.
+                    instances.RemoveAll(car => car == null);
+                }
+                return instances;
+            }
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetInstances()
+        {
+            instances.Clear();
+            seedInstances = true;
+        }
+
+        private void Awake()
+        {
+            if (!seedInstances && !instances.Contains(this)) instances.Add(this);
+        }
+
+        public override void OnDestroy()
+        {
+            instances.Remove(this);
+            base.OnDestroy();
+        }
+
         void Start()
         {
             rb = GetComponent<Rigidbody>();
@@ -229,7 +271,7 @@ namespace RacingProject.Enemy
                 rb.isKinematic = false;
             }
 
-            RefreshTarget();
+            PlayerCarTarget.Refresh(ref target, ref targetBody);
 
             MeasureCar();
             chaseArt = PursuerVisuals.Bind(this, halfWidth, halfLength);
@@ -237,16 +279,6 @@ namespace RacingProject.Enemy
             // Машина падает на точку спавна и разгоняется с места — это не застревание
             stuckTimer = -StuckGrace;
             lastRemotePosition = transform.position;
-        }
-
-        // Цель ищется заново, если пропала (машину пересоздали, сцена догрузилась позже врага)
-        private bool RefreshTarget()
-        {
-            Transform previous = target;
-            if (!PlayerCarTarget.Refresh(ref target)) return false;
-            if (target != previous || targetBody == null)
-                targetBody = target.GetComponentInParent<Rigidbody>();
-            return true;
         }
 
         // Габариты машины в её осях: с какого места пускать лучи на препятствия и какая колёсная база у руля
@@ -308,7 +340,7 @@ namespace RacingProject.Enemy
         private void HandleMovement()
         {
             UpdateWheelPoses();
-            if (!RefreshTarget())
+            if (!PlayerCarTarget.Refresh(ref target, ref targetBody))
             {
                 Drive(0f, 0f, 1f);
                 return;
@@ -339,21 +371,7 @@ namespace RacingProject.Enemy
             repathTimer -= dt;
             // Пути ещё нет (первые кадры после спавна) — считаем сразу, не дожидаясь своей очереди
             if (repathTimer <= 0f || corners.Count == 0)
-            {
-                repathTimer = repathInterval;
-                destination = ChooseDestination(targetVelocity);
-                Vector3 start = PathStart(position);
-                RebuildPath(start, destination);
-                if (start != position)
-                {
-                    // Путь от точки впереди сразу идёт назад — цель позади. Тогда строим его от самой машины,
-                    // иначе она гналась бы за точкой впереди, которая при каждом пересчёте уезжает дальше
-                    if (PathTurnsBack(start))
-                        RebuildPath(position, destination);
-                    else
-                        corners.Insert(0, position);
-                }
-            }
+                RepathForChase(position, targetVelocity);
 
             // Отставшей машине нечестно помогают: она быстрее, а вне поля зрения игрока её переносит вперёд
             catchUp = Mathf.Clamp01(Mathf.InverseLerp(catchUpStartDistance, catchUpFullDistance, distanceToPlayer));
@@ -386,7 +404,8 @@ namespace RacingProject.Enemy
             // Куда рулить: точка пути впереди, вблизи у тарана — прямо в упреждённую точку игрока,
             // при ударе бортом — в игрока чуть впереди его хода
             float lookahead = lookaheadBase + lookaheadPerSpeed * Mathf.Max(0f, forwardSpeed);
-            Vector3 aimPoint = PointAlongPath(position, lookahead);
+            int segment = ClosestSegment(position, out Vector3 closest);
+            Vector3 aimPoint = PointAlongPathFrom(segment, closest, lookahead);
             bool swiping = UpdateSideSwipe(position, distanceToPlayer, forwardSpeed, targetVelocity, dt);
             bool directRam = (ramTarget && distanceToPlayer < ramDistance) || swiping;
             if (swiping)
@@ -431,7 +450,7 @@ namespace RacingProject.Enemy
                 steer *= 0.5f;  // внутренний угол поворота занят — задние колёса срежут его, входим шире
 
             // Скорость: не быстрее, чем позволяют повороты пути впереди
-            float desiredSpeed = directRam ? maxSpeed * DamagePower : SpeedForPath(position, forwardSpeed);
+            float desiredSpeed = directRam ? maxSpeed * DamagePower : SpeedForPath(position, forwardSpeed, segment, closest);
             if (swiping)
                 desiredSpeed = Mathf.Min(desiredSpeed, targetVelocity.magnitude + 5f);
             if (turnAround)
@@ -637,6 +656,22 @@ namespace RacingProject.Enemy
                 EndSideSwipe();
         }
 
+        private void RepathForChase(Vector3 position, Vector3 targetVelocity)
+        {
+            repathTimer = repathInterval;
+            destination = ChooseDestination(targetVelocity);
+            Vector3 start = PathStart(position);
+            RebuildPath(start, destination);
+            if (start == position) return;
+
+            // Путь от точки впереди сразу идёт назад — цель позади. Тогда строим его от самой машины,
+            // иначе она гналась бы за точкой впереди, которая при каждом пересчёте уезжает дальше
+            if (PathTurnsBack(start))
+                RebuildPath(position, destination);
+            else
+                corners.Insert(0, position);
+        }
+
         // На ходу путь строится от точки впереди машины: так маршрут продолжается вперёд и не перескакивает
         // на равный по длине вариант, ради которого пришлось бы разворачиваться
         private Vector3 PathStart(Vector3 position)
@@ -749,7 +784,20 @@ namespace RacingProject.Enemy
                 || path.status != NavMeshPathStatus.PathComplete)
                 return false;
             end = endHit.position;
-            corners.AddRange(path.corners);
+            int count = path.GetCornersNonAlloc(pathCornerBuffer);
+            if (count <= 0 || count >= pathCornerBuffer.Length)
+            {
+                // A saturated buffer must never truncate the lane path.
+                Vector3[] complete = path.corners;
+                if (complete.Length >= pathCornerBuffer.Length)
+                    pathCornerBuffer = new Vector3[complete.Length + 1];
+                corners.AddRange(complete);
+            }
+            else
+            {
+                for (int i = 0; i < count; i++)
+                    corners.Add(pathCornerBuffer[i]);
+            }
             return corners.Count > 0;
         }
 
@@ -757,6 +805,11 @@ namespace RacingProject.Enemy
         private Vector3 PointAlongPath(Vector3 position, float distance)
         {
             int segment = ClosestSegment(position, out Vector3 closest);
+            return PointAlongPathFrom(segment, closest, distance);
+        }
+
+        private Vector3 PointAlongPathFrom(int segment, Vector3 closest, float distance)
+        {
             float left = distance;
             Vector3 from = closest;
             for (int i = segment + 1; i < corners.Count; i++)
@@ -793,17 +846,16 @@ namespace RacingProject.Enemy
         }
 
         // Скорость, с которой можно ехать, чтобы успеть сбросить её перед каждым поворотом пути в пределах тормозного пути
-        private float SpeedForPath(Vector3 position, float speed)
+        private float SpeedForPath(Vector3 position, float speed, int segment, Vector3 closest)
         {
             float top = maxSpeed * (1f + catchUpBoost * catchUp) * DamagePower;
             float corner = cornerSpeed * (1f + catchUpCornerBoost * catchUp);
             float allowed = top;
-            int segment = ClosestSegment(position, out Vector3 closest);
             float horizon = speed * speed / (2f * brakingDecel) + 25f;
 
             // Машина смотрит мимо пути — сначала довернуть
             Vector3 heading = transform.forward;
-            Vector3 toPath = PointAlongPath(position, 8f) - position;
+            Vector3 toPath = PointAlongPathFrom(segment, closest, 8f) - position;
             heading.y = 0f;
             toPath.y = 0f;
             if (toPath.sqrMagnitude > 1f)
@@ -872,10 +924,11 @@ namespace RacingProject.Enemy
         {
             if (corners.Count < 2) return false;
             NavMeshQueryFilter filter = new NavMeshQueryFilter { agentTypeID = agentTypeId, areaMask = NavMesh.AllAreas };
+            int segment = ClosestSegment(position, out Vector3 closest);
             foreach (float distance in RelocateDistances)
             {
-                Vector3 point = PointAlongPath(position, distance);
-                Vector3 ahead = PointAlongPath(position, distance + 6f) - point;
+                Vector3 point = PointAlongPathFrom(segment, closest, distance);
+                Vector3 ahead = PointAlongPathFrom(segment, closest, distance + 6f) - point;
                 ahead.y = 0f;
                 if (!NavMesh.SamplePosition(point, out NavMeshHit hit, 4f, filter)) continue;
                 Quaternion rotation = ahead.sqrMagnitude > 0.01f ? Quaternion.LookRotation(ahead) : Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
@@ -966,14 +1019,15 @@ namespace RacingProject.Enemy
         {
             leapTimer = 1f;
             if (corners.Count < 2) return false;
-            float remaining = PathLengthFrom(position);
+            int segment = ClosestSegment(position, out Vector3 closest);
+            float remaining = PathLengthFrom(segment, closest);
             if (remaining < leapDistance || !HiddenFromPlayer(position)) return false;
             NavMeshQueryFilter filter = new NavMeshQueryFilter { agentTypeID = agentTypeId, areaMask = NavMesh.AllAreas };
             for (float left = leapTargetDistance; left < remaining - 60f; left += 30f)
             {
                 float along = remaining - left;
-                Vector3 point = PointAlongPath(position, along);
-                Vector3 ahead = PointAlongPath(position, along + 8f) - point;
+                Vector3 point = PointAlongPathFrom(segment, closest, along);
+                Vector3 ahead = PointAlongPathFrom(segment, closest, along + 8f) - point;
                 ahead.y = 0f;
                 if (ahead.sqrMagnitude < 0.01f || !NavMesh.SamplePosition(point, out NavMeshHit hit, 4f, filter)) continue;
                 Vector3 placed = hit.position + Vector3.up * 1.5f;
@@ -999,9 +1053,8 @@ namespace RacingProject.Enemy
         }
 
         // Длина пути от ближайшей к машине точки до его конца
-        private float PathLengthFrom(Vector3 position)
+        private float PathLengthFrom(int segment, Vector3 closest)
         {
-            int segment = ClosestSegment(position, out Vector3 closest);
             float length = 0f;
             Vector3 from = closest;
             for (int i = segment + 1; i < corners.Count; i++)

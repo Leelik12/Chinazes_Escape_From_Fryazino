@@ -37,6 +37,7 @@ namespace RacingProject.Car
         private readonly Mark[] marks = new Mark[MarkCount];
         private readonly Bead[] beads = new Bead[BeadCount];
         private int markCursor, glassCursor;
+        private float marksUntil, beadsUntil;
         private Transform glass;
         private SurfaceMesh road, window;
         private Material wetMaterial, glassMaterial;
@@ -154,6 +155,7 @@ namespace RacingProject.Car
                 tint = tint, born = Time.time, life = Mathf.Lerp(.48f,1.1f,strength),
                 length = Mathf.Min(1.75f, line.magnitude * 1.30f), width = Mathf.Clamp(tyreWidth*.56f,.105f,.22f),
                 alpha = Mathf.Lerp(.27f,.72f,strength) };
+            marksUntil = Mathf.Max(marksUntil, marks[markCursor].born + marks[markCursor].life);
             markCursor = (markCursor + 1) % marks.Length;
         }
 
@@ -180,7 +182,7 @@ namespace RacingProject.Car
             int count = 4 + Mathf.RoundToInt(strength * 4f);
             for (int j=0;j<count;j++)
             {
-                float a = Unit(ref seed), b = Unit(ref seed);
+                float a = WakeBrush.NextUnit(ref seed), b = WakeBrush.NextUnit(ref seed);
                 Vector3 start = p - physicalOutside*(.055f+.14f*b);
                 Vector3 rebound = -roll*(1.10f+1.28f*strength+.82f*a) - physicalOutside*(.65f+.95f*b)
                     + normal*(4.10f+2.80f*strength+1.16f*b);
@@ -193,6 +195,7 @@ namespace RacingProject.Car
                     if (window == null && !MakeMesh(true)) continue;
                     beads[glassCursor] = new Bead { point = uv, born = Time.time + delay,
                         life = .31f + .40f*b, radius = .008f+.012f*a, aspect = 1.14f+1.45f*a, tint = tint };
+                    beadsUntil = Mathf.Max(beadsUntil, beads[glassCursor].born + beads[glassCursor].life);
                     glassCursor = (glassCursor+1)%beads.Length;
                 }
             }
@@ -239,7 +242,7 @@ namespace RacingProject.Car
             for (int j=0;j<2;j++)
             for (int i=0;i<count;i++)
             {
-                float a=Unit(ref seed), b=Unit(ref seed);
+                float a=WakeBrush.NextUnit(ref seed), b=WakeBrush.NextUnit(ref seed);
                 float y=j==0 ? .9f+(1.35f+2.25f*strength)*b : .52f+(1.0f+1.4f*strength)*b;
                 Vector3 flow = normal*y + outside * ((j==0?1.7f:.72f)+(1.55f+3.1f*strength)*a)
                     - forward * ((j==0?.62f:1.9f)+(1.4f+3.1f*strength)*b);
@@ -247,12 +250,6 @@ namespace RacingProject.Car
                 WakeBrush.Emit(fan,origin+outside*(a*.12f)+normal*(.025f*b),
                     flow, .075f + (.13f+.10f*strength)*a, .16f + .24f*b, tint, a*360f);
             }
-        }
-
-        private static float Unit(ref uint x)
-        {
-            x ^= x << 13; x ^= x >> 17; x ^= x << 5;
-            return (x >> 8) * (1f / 16777216f);
         }
 
         private bool MakeMesh(bool forGlass)
@@ -277,7 +274,7 @@ namespace RacingProject.Car
         private void LateUpdate()
         {
             float now=Time.time;
-            if (road!=null)
+            if (marksUntil > 0f)
             {
                 road.Begin();
                 foreach (var m in marks)
@@ -288,8 +285,10 @@ namespace RacingProject.Car
                     road.Add(m.point,Vector3.Cross(m.normal,m.direction)*m.width*.5f,m.direction*m.length*.5f,m.normal,c);
                 }
                 road.End();
+                // Run one final empty pass to hide the renderer, then sleep until a new mark.
+                if (now > marksUntil) marksUntil = 0f;
             }
-            if (window!=null)
+            if (beadsUntil > 0f)
             {
                 window.Begin();
                 if (glass != null && !ViewModeService.IsVR && LocalPlayerRole.Controls(PlayerRole.Driver))
@@ -304,11 +303,13 @@ namespace RacingProject.Car
                     }
                 }
                 window.End();
+                if (now > beadsUntil) beadsUntil = 0f;
             }
         }
 
         private void ResetContacts()
         {
+            marksUntil = beadsUntil = 0f;
             if (wheels!=null) System.Array.Clear(wheels,0,wheels.Length);
             System.Array.Clear(marks,0,marks.Length);
             System.Array.Clear(beads,0,beads.Length);

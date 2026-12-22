@@ -61,15 +61,6 @@ namespace RacingProject.Effects
             return m;
         }
 
-        private static void Cheap(Renderer r)
-        {
-            r.shadowCastingMode = ShadowCastingMode.Off;
-            r.receiveShadows = false;
-            r.lightProbeUsage = LightProbeUsage.Off;
-            r.reflectionProbeUsage = ReflectionProbeUsage.Off;
-            r.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
-        }
-
         private void Prepare(ElectricTrain owner, Rigidbody[] cars, Shader shader)
         {
             train = owner;
@@ -130,7 +121,7 @@ namespace RacingProject.Effects
             railRenderer = railGo.GetComponent<MeshRenderer>();
             railRenderer.sharedMaterial = railInk;
             railRenderer.enabled = false;
-            Cheap(railRenderer);
+            CityStreetResponse.NoExtraPasses(railRenderer);
 
             var sprayGo = new GameObject("Rail wheel wake", typeof(ParticleSystem));
             sprayGo.transform.SetParent(transform, false);
@@ -160,7 +151,7 @@ namespace RacingProject.Effects
             sr.renderMode = ParticleSystemRenderMode.Stretch;
             sr.velocityScale = .018f; sr.lengthScale = 1.6f;
             sr.cameraVelocityScale = 0f; sr.maxParticleSize = .032f;
-            Cheap(sr);
+            CityStreetResponse.NoExtraPasses(sr);
         }
 
         private float Next()
@@ -470,7 +461,7 @@ namespace RacingProject.Effects
             reflection = go.GetComponent<MeshRenderer>();
             reflection.sharedMaterial = glassInk;
             reflection.enabled = false;
-            Cheap(reflection);
+            CityStreetResponse.NoExtraPasses(reflection);
         }
 
         private void OnDisable() => StopDressing();

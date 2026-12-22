@@ -46,6 +46,8 @@ namespace RacingProject.Effects
             public float seed;
             public Renderer glow;
             public Renderer beam;
+            public Color glowColor, beamColor;
+            public bool wroteGlow, wroteBeam;
             public Vector3 restBase;
             public Vector3 restUp;
             public Quaternion restRotation;
@@ -400,24 +402,43 @@ namespace RacingProject.Effects
 
         private void SetVisual(Lamp lamp, float distanceSq, bool vr)
         {
+            // The two renderers belong exclusively to this lamp. Keep its continuous fades
+            // and flicker; avoid native uploads for unchanged colours and for hidden beams.
             if (lamp.glow != null)
             {
-                block.Clear();
-                Color g=lamp.color*(Mathf.Lerp(1.6f,3.8f,TimeOfDay.Night)*lamp.level);
-                g.a=Mathf.Clamp01(lamp.level); block.SetColor(ColorId,g);
-                lamp.glow.SetPropertyBlock(block);
-                lamp.glow.enabled = lamp.level > 0.01f;
+                bool show = lamp.level > .01f;
+                if (show)
+                {
+                    Color g = lamp.color * (Mathf.Lerp(1.6f, 3.8f, TimeOfDay.Night) * lamp.level);
+                    g.a = Mathf.Clamp01(lamp.level);
+                    SetLampColor(lamp.glow, ColorId, g, ref lamp.glowColor, ref lamp.wroteGlow);
+                }
+                if (lamp.glow.enabled != show) lamp.glow.enabled = show;
             }
             if (lamp.beam != null)
             {
-                block.Clear();
-                float radius=vr?78f:125f;
-                float vis=1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(radius*radius*.32f,radius*radius,distanceSq));
-                float humidity=WeatherController.Current==2?1.18f:WeatherController.Current==1?.88f:.38f;
-                block.SetColor(BeamColorId,lamp.color*(lamp.level*vis*humidity));
-                lamp.beam.SetPropertyBlock(block);
-                lamp.beam.enabled = vis > .04f && lamp.level > .05f;
+                float radius = vr ? 78f : 125f;
+                float vis = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(radius * radius * .32f, radius * radius, distanceSq));
+                bool show = vis > .04f && lamp.level > .05f;
+                if (show)
+                {
+                    float humidity = WeatherController.Current == 2 ? 1.18f : WeatherController.Current == 1 ? .88f : .38f;
+                    SetLampColor(lamp.beam, BeamColorId, lamp.color * (lamp.level * vis * humidity),
+                        ref lamp.beamColor, ref lamp.wroteBeam);
+                }
+                if (lamp.beam.enabled != show) lamp.beam.enabled = show;
             }
+        }
+
+        private void SetLampColor(Renderer target, int property, Color value, ref Color previous, ref bool initialized)
+        {
+            // Color.Equals compares the actual components, unlike the approximate == operator.
+            if (initialized && previous.Equals(value)) return;
+            block.Clear();
+            block.SetColor(property, value);
+            target.SetPropertyBlock(block);
+            previous = value;
+            initialized = true;
         }
 
         private void SortNearest()

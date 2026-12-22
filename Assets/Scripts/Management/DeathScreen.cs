@@ -32,6 +32,13 @@ namespace RacingProject.Management
         private const int OverlayQueue = 4000;
 
         private bool shown;
+        private readonly System.Collections.Generic.List<Material> overlayMaterials = new System.Collections.Generic.List<Material>();
+
+        private void OnDestroy()
+        {
+            foreach (Material material in overlayMaterials)
+                if (material != null) Destroy(material);
+        }
 
         public float MinimumDisplayTime(bool monitor) =>
             (monitor ? Mathf.Max(0f, monitorDelay) : 0f) + Mathf.Max(0f, fadeDuration) + 1f;
@@ -116,11 +123,12 @@ namespace RacingProject.Management
             text.color = Color.white;
         }
 
-        private static Material MakeOverlayMaterial(Material source)
+        private Material MakeOverlayMaterial(Material source)
         {
             var material = new Material(source);
             material.SetInt("unity_GUIZTestMode", ZTestAlways);
             material.renderQueue = OverlayQueue;
+            overlayMaterials.Add(material);
             return material;
         }
 

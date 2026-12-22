@@ -69,18 +69,20 @@ namespace RacingProject.Car
             if (channels.tangents != null) mesh.tangents = Pick(channels.tangents, vertexIndices);
             if (channels.colors != null) mesh.colors32 = Pick(channels.colors, vertexIndices);
 
-            Material[] sourceMaterials = source.GetComponent<Renderer>() != null ? source.GetComponent<Renderer>().sharedMaterials : new Material[0];
-            var materials = new List<Material>();
-            var used = new List<List<int>>();
-            for (int s = 0; s < triangles.Length; s++)
+            var sourceMaterials = source.TryGetComponent(out Renderer sourceRenderer)
+                ? sourceRenderer.sharedMaterials : System.Array.Empty<Material>();
+            int used = 0;
+            foreach (var submesh in triangles)
+                if (submesh != null) used++;
+
+            mesh.subMeshCount = used;
+            var materials = new Material[used];
+            for (int s = 0, dest = 0; s < triangles.Length; s++)
             {
                 if (triangles[s] == null) continue;
-                used.Add(triangles[s]);
-                materials.Add(s < sourceMaterials.Length ? sourceMaterials[s] : null);
+                if (s < sourceMaterials.Length) materials[dest] = sourceMaterials[s];
+                mesh.SetTriangles(triangles[s], dest++, false);
             }
-            mesh.subMeshCount = used.Count;
-            for (int s = 0; s < used.Count; s++)
-                mesh.SetTriangles(used[s], s, false);
             mesh.RecalculateBounds();
 
             Transform t = source.transform;
@@ -89,7 +91,7 @@ namespace RacingProject.Car
             go.transform.SetPositionAndRotation(t.TransformPoint(center), t.rotation);
             go.transform.localScale = t.lossyScale;
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            go.AddComponent<MeshRenderer>().sharedMaterials = materials.ToArray();
+            go.AddComponent<MeshRenderer>().sharedMaterials = materials;
 
             // Коробка по габариту, не тоньше 10 см: плоские детали иначе проваливаются сквозь дорогу
             var box = go.AddComponent<BoxCollider>();

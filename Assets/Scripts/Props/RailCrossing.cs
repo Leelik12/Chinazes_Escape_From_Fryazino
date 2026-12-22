@@ -100,8 +100,9 @@ namespace RacingProject.Props
 
         private void Apply()
         {
+            var offset = Quaternion.Euler(0f, 0f, liftAngle * lift);
             for (int i = 0; i < arms.Length; i++)
-                if (arms[i] != null) arms[i].localRotation = down[i] * Quaternion.Euler(0f, 0f, liftAngle * lift);
+                if (arms[i] != null) arms[i].localRotation = down[i] * offset;
         }
 
         // Какая пара фонарей горит: 0 — чётные, 1 — нечётные, -1 — все погашены

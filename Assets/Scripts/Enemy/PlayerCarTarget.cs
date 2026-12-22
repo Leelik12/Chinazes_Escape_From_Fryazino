@@ -33,5 +33,14 @@ namespace RacingProject.Enemy
             target = Find();
             return target != null;
         }
+
+        internal static bool Refresh(ref Transform target, ref Rigidbody targetBody)
+        {
+            Transform previous = target;
+            if (!Refresh(ref target)) return false;
+            if (target != previous || targetBody == null)
+                targetBody = target.GetComponentInParent<Rigidbody>();
+            return true;
+        }
     }
 }

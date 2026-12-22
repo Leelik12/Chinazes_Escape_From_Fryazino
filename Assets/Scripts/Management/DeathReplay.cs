@@ -156,7 +156,7 @@ namespace RacingProject.Management
                 else if (renderer is SkinnedMeshRenderer skinned)
                     mesh = skinned.sharedMesh;
                 if (mesh == null) continue;
-                Vector3 rootScale = root.lossyScale;
+                Vector3 rootScale = track.rootScale;
                 Vector3 scale = renderer.transform.lossyScale;
                 track.parts.Add(new Part
                 {
@@ -183,9 +183,9 @@ namespace RacingProject.Management
             {
                 if (track.root == null) continue;
                 Transform root = track.root;
-                track.rootPosition[slot] = root.position;
-                track.rootRotation[slot] = root.rotation;
-                Quaternion inverse = Quaternion.Inverse(root.rotation);
+                root.GetPositionAndRotation(out track.rootPosition[slot], out track.rootRotation[slot]);
+                Quaternion inverse = Quaternion.Inverse(track.rootRotation[slot]);
+                Matrix4x4 toLocal = root.worldToLocalMatrix;
                 int count = track.parts.Count;
                 for (int p = 0; p < count; p++)
                 {
@@ -195,8 +195,9 @@ namespace RacingProject.Management
                     track.partVisible[i] = visible;
                     if (!visible) continue;
                     Transform t = renderer.transform;
-                    track.partPosition[i] = root.InverseTransformPoint(t.position);
-                    track.partRotation[i] = inverse * t.rotation;
+                    t.GetPositionAndRotation(out Vector3 position, out Quaternion rotation);
+                    track.partPosition[i] = toLocal.MultiplyPoint3x4(position);
+                    track.partRotation[i] = inverse * rotation;
                 }
                 track.lastFrame = frame;
             }
@@ -338,8 +339,9 @@ namespace RacingProject.Management
                 if (part.gameObject.activeSelf != visible) part.gameObject.SetActive(visible);
                 if (!visible) continue;
                 bool next = track.partVisible[ib];
-                part.localPosition = next ? Vector3.Lerp(track.partPosition[ia], track.partPosition[ib], t) : track.partPosition[ia];
-                part.localRotation = next ? Quaternion.Slerp(track.partRotation[ia], track.partRotation[ib], t) : track.partRotation[ia];
+                part.SetLocalPositionAndRotation(
+                    next ? Vector3.Lerp(track.partPosition[ia], track.partPosition[ib], t) : track.partPosition[ia],
+                    next ? Quaternion.Slerp(track.partRotation[ia], track.partRotation[ib], t) : track.partRotation[ia]);
             }
         }
 

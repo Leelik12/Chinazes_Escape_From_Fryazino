@@ -6,8 +6,6 @@ namespace RacingProject.Hud
     // история на capacity замеров, новые справа
     public sealed class HudGraph
     {
-        private static Texture2D pixel;
-
         private readonly float[] total;
         private readonly float[] own;
         private readonly Color totalColor;
@@ -34,23 +32,16 @@ namespace RacingProject.Hud
         // Рисовать в координатах GUI.matrix панели; label — подпись в левом верхнем углу
         public void Draw(Rect rect, string label, GUIStyle labelStyle)
         {
-            if (pixel == null)
-            {
-                pixel = new Texture2D(1, 1) { hideFlags = HideFlags.HideAndDontSave };
-                pixel.SetPixel(0, 0, Color.white);
-                pixel.Apply();
-            }
-
             Color previousColor = GUI.color;
             if (Event.current.type == EventType.Repaint)
             {
                 GUI.color = new Color(1f, 1f, 1f, 0.08f);
-                GUI.DrawTexture(rect, pixel);
+                GUI.DrawTexture(rect, Texture2D.whiteTexture);
 
                 // Линии 50% и 100%
                 GUI.color = new Color(1f, 1f, 1f, 0.15f);
-                GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, 1f), pixel);
-                GUI.DrawTexture(new Rect(rect.x, rect.y + rect.height / 2f, rect.width, 1f), pixel);
+                GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, 1f), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(rect.x, rect.y + rect.height / 2f, rect.width, 1f), Texture2D.whiteTexture);
 
                 float barWidth = rect.width / total.Length;
                 for (int i = 0; i < count; i++)
@@ -70,7 +61,7 @@ namespace RacingProject.Hud
             float height = rect.height * Mathf.Clamp01(percent / 100f);
             if (height <= 0f) return;
             GUI.color = color;
-            GUI.DrawTexture(new Rect(x, rect.yMax - height, Mathf.Max(1f, width - 0.5f), height), pixel);
+            GUI.DrawTexture(new Rect(x, rect.yMax - height, Mathf.Max(1f, width - 0.5f), height), Texture2D.whiteTexture);
         }
     }
 }

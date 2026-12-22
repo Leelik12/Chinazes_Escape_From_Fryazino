@@ -136,7 +136,7 @@ namespace RacingProject
 
         // Следы — кольцевой буфер: самый старый след переезжает на место нового
         private const int MaxBulletHoles = 120;
-        private static readonly List<Transform> bulletHoles = new List<Transform>();
+        private static readonly MeshRenderer[] bulletHoles = new MeshRenderer[MaxBulletHoles];
         private static int nextBulletHole;
         private static Mesh quadMesh;
         private static Material holeMaterial;
@@ -179,24 +179,20 @@ namespace RacingProject
         private static void PlaceHole(Vector3 point, Vector3 normal, Transform parent, Material material, float size, HitSurface kind)
         {
 
-            if (bulletHoles.Count < MaxBulletHoles)
-                bulletHoles.Add(null);
-            nextBulletHole %= bulletHoles.Count;
-            Transform hole = bulletHoles[nextBulletHole];
+            nextBulletHole %= bulletHoles.Length;
+            MeshRenderer surfaceRenderer = bulletHoles[nextBulletHole];
             // После перезагрузки сцены следы уничтожены — создаём заново
-            if (hole == null)
+            if (surfaceRenderer == null)
             {
                 var go = new GameObject("BulletHole", typeof(MeshFilter), typeof(MeshRenderer));
                 go.GetComponent<MeshFilter>().sharedMesh = quadMesh;
-                var renderer = go.GetComponent<MeshRenderer>();
-                renderer.sharedMaterial = holeMaterial;
-                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                hole = go.transform;
-                bulletHoles[nextBulletHole] = hole;
+                surfaceRenderer = go.GetComponent<MeshRenderer>();
+                surfaceRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                bulletHoles[nextBulletHole] = surfaceRenderer;
             }
             nextBulletHole++;
 
-            var surfaceRenderer = hole.GetComponent<MeshRenderer>();
+            Transform hole = surfaceRenderer.transform;
             surfaceRenderer.sharedMaterial = authoredMarks != null ? authoredMarks : material;
             if (authoredMarks != null)
             {

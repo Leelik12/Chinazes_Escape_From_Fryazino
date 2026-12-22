@@ -52,6 +52,7 @@ namespace RacingProject.Car
         private static readonly int ColorId = Shader.PropertyToID("_Color");
         private static readonly int NearFadeId = Shader.PropertyToID("_NearFade");
         private MaterialPropertyBlock block;
+        private Mesh beamMesh;
         private Color beamColor = Color.white;
         private int roadMask;
         private float nextAimSample, targetPitch, roadPitch;
@@ -88,12 +89,19 @@ namespace RacingProject.Car
             go.transform.SetParent(parent, false);
             // Конус строится в мировых метрах, а машина отмасштабирована
             go.transform.localScale = Vector3.one / Mathf.Max(0.01f, parent.lossyScale.x);
-            go.GetComponent<MeshFilter>().sharedMesh = Searchlight.BuildCone(beamLength, beamRadius, beamAlpha);
+            if (beamMesh == null) beamMesh = Searchlight.BuildCone(beamLength, beamRadius, beamAlpha);
+            go.GetComponent<MeshFilter>().sharedMesh = beamMesh;
             var renderer = go.GetComponent<MeshRenderer>();
             renderer.sharedMaterial = beamMaterial;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             return renderer;
+        }
+
+        private void OnDestroy()
+        {
+            // Generated for this car, shared by its lights; never destroy the shared material.
+            if (beamMesh != null) Destroy(beamMesh);
         }
 
         private void OnEnable()

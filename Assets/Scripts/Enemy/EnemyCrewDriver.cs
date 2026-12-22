@@ -66,10 +66,7 @@ namespace RacingProject.Enemy
 
         private void OnAnimatorIK(int layerIndex)
         {
-            SetHand(AvatarIKGoal.LeftHand, leftGrip);
-            SetHand(AvatarIKGoal.RightHand, rightGrip);
-            SetElbow(AvatarIKHint.LeftElbow, HumanBodyBones.LeftUpperArm, AvatarIKGoal.LeftHand, -1f);
-            SetElbow(AvatarIKHint.RightElbow, HumanBodyBones.RightUpperArm, AvatarIKGoal.RightHand, 1f);
+            CrewArmIK.Apply(animator, leftGrip, rightGrip, elbowHintOffset);
 
             if (target != null && lookBlend > 0f)
             {
@@ -81,8 +78,19 @@ namespace RacingProject.Enemy
                 animator.SetLookAtWeight(0f);
             }
         }
+    }
 
-        private void SetHand(AvatarIKGoal goal, Transform grip)
+    internal static class CrewArmIK
+    {
+        internal static void Apply(Animator animator, Transform leftGrip, Transform rightGrip, Vector3 elbowHintOffset)
+        {
+            SetHand(animator, AvatarIKGoal.LeftHand, leftGrip);
+            SetHand(animator, AvatarIKGoal.RightHand, rightGrip);
+            SetElbow(animator, elbowHintOffset, AvatarIKHint.LeftElbow, HumanBodyBones.LeftUpperArm, AvatarIKGoal.LeftHand, -1f);
+            SetElbow(animator, elbowHintOffset, AvatarIKHint.RightElbow, HumanBodyBones.RightUpperArm, AvatarIKGoal.RightHand, 1f);
+        }
+
+        private static void SetHand(Animator animator, AvatarIKGoal goal, Transform grip)
         {
             if (grip == null) return;
             animator.SetIKPositionWeight(goal, 1f);
@@ -91,15 +99,14 @@ namespace RacingProject.Enemy
             animator.SetIKRotation(goal, grip.rotation);
         }
 
-        // Локоть отводится наружу и вниз от середины плеча и кисти, иначе IK выворачивает его внутрь
-        private void SetElbow(AvatarIKHint hint, HumanBodyBones upperArm, AvatarIKGoal hand, float side)
+        private static void SetElbow(Animator animator, Vector3 elbowHintOffset, AvatarIKHint hint, HumanBodyBones upperArm, AvatarIKGoal hand, float side)
         {
             Transform shoulder = animator.GetBoneTransform(upperArm);
             if (shoulder == null) return;
             Vector3 middle = (shoulder.position + animator.GetIKPosition(hand)) / 2f;
             Vector3 offset = new Vector3(elbowHintOffset.x * side, elbowHintOffset.y, elbowHintOffset.z);
             animator.SetIKHintPositionWeight(hint, 1f);
-            animator.SetIKHintPosition(hint, middle + transform.TransformVector(offset));
+            animator.SetIKHintPosition(hint, middle + animator.transform.TransformVector(offset));
         }
     }
 }

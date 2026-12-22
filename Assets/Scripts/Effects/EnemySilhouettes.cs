@@ -51,12 +51,16 @@ namespace RacingProject.Effects
             for (int i = pending.Count - 1; i >= 0; i--)
             {
                 EnemyCarController car = pending[i];
-                pending.RemoveAt(i);
                 if (car != null) entries[car] = Build(car);
             }
-            foreach (EnemyCarController car in FindObjectsByType<EnemyCarController>(FindObjectsSortMode.None))
-                if (!entries.ContainsKey(car) && !pending.Contains(car))
+            pending.Clear();
+            var cars = EnemyCarController.Instances;
+            for (int i = 0; i < cars.Count; i++)
+            {
+                var car = cars[i];
+                if (car && car.gameObject.activeInHierarchy && !entries.ContainsKey(car))
                     pending.Add(car);
+            }
 
             Vector3 eye = Audio.ActiveListener.Position;
             List<EnemyCarController> dead = null;

@@ -23,48 +23,29 @@ namespace RacingProject.Pickups
         private const int All = int.MaxValue;
 
         private readonly NetworkVariable<int> activeMask = new NetworkVariable<int>(All);
-        private float[] respawnAt;
+        private PickupSlots slots;
 
         public override void OnNetworkSpawn()
         {
-            respawnAt = new float[canisters.Length];
+            slots = new PickupSlots(canisters, () => carNitro.Refill(refill), PickedUpRpc);
             if (IsServer)
                 activeMask.Value = All;
-            activeMask.OnValueChanged += OnMaskChanged;
-            ApplyMask(activeMask.Value);
+            activeMask.OnValueChanged += slots.OnMaskChanged;
+            slots.Show(activeMask.Value);
         }
 
         public override void OnNetworkDespawn()
         {
-            activeMask.OnValueChanged -= OnMaskChanged;
+            activeMask.OnValueChanged -= slots.OnMaskChanged;
         }
 
         private void Update()
         {
             if (!IsServer || !IsSpawned || carNitro == null) return;
 
-            int mask = activeMask.Value;
             Vector3 carPosition = carNitro.transform.position;
-            for (int i = 0; i < canisters.Length; i++)
-            {
-                if ((mask & (1 << i)) == 0)
-                {
-                    if (Time.time >= respawnAt[i])
-                        mask |= 1 << i;
-                    continue;
-                }
-                if (canisters[i] != null
-                    && (canisters[i].transform.position - carPosition).sqrMagnitude <= pickupRadius * pickupRadius
-                    && carNitro.Refill(refill))
-                {
-                    mask &= ~(1 << i);
-                    respawnAt[i] = Time.time + respawnTime;
-                    PickedUpRpc();
-                }
-            }
-
-            if (mask != activeMask.Value)
-                activeMask.Value = mask;
+            int mask = slots.Tick(activeMask.Value, carPosition, pickupRadius, respawnTime);
+            if (mask != activeMask.Value) activeMask.Value = mask;
         }
 
         [Rpc(SendTo.Everyone)]
@@ -74,18 +55,5 @@ namespace RacingProject.Pickups
                 pickupSound.Play();
         }
 
-        private void OnMaskChanged(int previous, int current)
-        {
-            ApplyMask(current);
-        }
-
-        private void ApplyMask(int mask)
-        {
-            for (int i = 0; i < canisters.Length; i++)
-            {
-                if (canisters[i] != null)
-                    canisters[i].SetActive((mask & (1 << i)) != 0);
-            }
-        }
     }
 }

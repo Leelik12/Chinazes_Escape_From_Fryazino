@@ -69,6 +69,8 @@ namespace RacingProject.Network
         private bool reloading;
         // Найденные при поиске игры и момент, когда выбирать между ними (0 — подходящих ещё нет)
         private readonly List<LanDiscovery.Announcement> foundGames = new List<LanDiscovery.Announcement>();
+        private readonly List<LanDiscovery.Announcement> compatibleGames = new List<LanDiscovery.Announcement>();
+        private string choiceStatus;
         private float decideTime;
         private bool choosing;
         // Сообщение о запуске раунда: кнопки прячутся, пока бункер провожает экипаж к выходу
@@ -169,37 +171,26 @@ namespace RacingProject.Network
             soloAfterReload = true;
         }
 
-        private bool StartLocalHost()
+        private bool StartLocalHost() => StartHost(true);
+
+        public void OnHostPressed() => StartHost(false);
+
+        private bool StartHost(bool local)
         {
             NetworkManager manager = NetworkManager.Singleton;
-            if (manager == null || manager.IsListening || ViewModeService.IsVR) return false;
+            if (manager == null || manager.IsListening || (local && ViewModeService.IsVR)) return false;
 
             discovery.Stop();
             hostNotice = null;
-            UseOfflineTransport(manager);
+            if (local) UseOfflineTransport(manager);
+            else UseLanTransport(manager).SetConnectionData("127.0.0.1", gamePort, "0.0.0.0");
             if (!manager.StartHost())
             {
-                idleStatus = "Не удалось начать игру";
+                idleStatus = local ? "Не удалось начать игру" : "Не удалось создать игру: порт " + gamePort + " занят?";
                 return false;
             }
             wasConnected = true;
             return true;
-        }
-
-        public void OnHostPressed()
-        {
-            NetworkManager manager = NetworkManager.Singleton;
-            if (manager == null || manager.IsListening) return;
-
-            discovery.Stop();
-            hostNotice = null;
-            UseLanTransport(manager).SetConnectionData("127.0.0.1", gamePort, "0.0.0.0");
-            if (!manager.StartHost())
-            {
-                idleStatus = "Не удалось создать игру: порт " + gamePort + " занят?";
-                return;
-            }
-            wasConnected = true;
         }
 
         // Повторное нажатие во время поиска отменяет его
@@ -216,6 +207,8 @@ namespace RacingProject.Network
             }
 
             foundGames.Clear();
+            compatibleGames.Clear();
+            choiceStatus = null;
             decideTime = 0f;
             choosing = false;
             if (discovery.StartListening())
@@ -280,7 +273,7 @@ namespace RacingProject.Network
             while (discovery.TryReceive(out LanDiscovery.Announcement game))
                 AddFound(game);
 
-            List<LanDiscovery.Announcement> compatible = CompatibleGames();
+            List<LanDiscovery.Announcement> compatible = compatibleGames;
             if (compatible.Count > 0 && decideTime <= 0f)
                 decideTime = Time.unscaledTime + collectTime;
 
@@ -323,14 +316,8 @@ namespace RacingProject.Network
                     return;
             }
             foundGames.Add(game);
-        }
-
-        private List<LanDiscovery.Announcement> CompatibleGames()
-        {
-            var compatible = new List<LanDiscovery.Announcement>();
-            foreach (LanDiscovery.Announcement game in foundGames)
-                if (game.Compatible) compatible.Add(game);
-            return compatible;
+            if (game.Compatible) compatibleGames.Add(game);
+            choiceStatus = null;
         }
 
         private static string Describe(LanDiscovery.Announcement game)
@@ -372,38 +359,31 @@ namespace RacingProject.Network
             bool searching = discovery.IsListening;
             bool inSession = manager.IsServer || manager.IsConnectedClient;
 
-            if (launchStatus != null)
+            bool launching = launchStatus != null;
+            bool idle = !online && !searching && !launching;
+            bool desktopIdle = idle && !ViewModeService.IsVR;
+            bool reconnect = idle && offerReconnect && lastAddress != null;
+            SetActive(soloButton, desktopIdle);
+            SetActive(freeDriveButton, desktopIdle);
+            bool canContinue = desktopIdle && RunSave.Exists;
+            SetActive(continueButton, canContinue);
+            if (canContinue) SetText(continueButtonLabel, $"Продолжить: волна {RunSave.NextWave}");
+            SetActive(tutorialButton, desktopIdle && !reconnect);
+            SetActive(hostButton, idle);
+            SetActive(joinButton, !online && !launching);
+            SetActive(reconnectButton, reconnect);
+            SetActive(readyButton, online && inSession && !launching);
+            SetActive(leaveButton, online && !launching);
+            if (launching)
             {
-                SetActive(soloButton, false);
-                SetActive(freeDriveButton, false);
-                SetActive(continueButton, false);
-                SetActive(tutorialButton, false);
-                SetActive(hostButton, false);
-                SetActive(joinButton, false);
-                SetActive(readyButton, false);
-                SetActive(leaveButton, false);
                 SetText(statusText, launchStatus);
                 return;
             }
-
-            // Переподключение занимает строку «Обучения», чтобы меню не выросло
-            bool reconnect = !online && !searching && offerReconnect && lastAddress != null;
-            SetActive(soloButton, !online && !searching && !ViewModeService.IsVR);
-            SetActive(freeDriveButton, !online && !searching && !ViewModeService.IsVR);
-            bool canContinue = !online && !searching && !ViewModeService.IsVR && RunSave.Exists;
-            SetActive(continueButton, canContinue);
-            if (canContinue) SetText(continueButtonLabel, $"Продолжить: волна {RunSave.NextWave}");
-            SetActive(tutorialButton, !online && !searching && !ViewModeService.IsVR && !reconnect);
-            SetActive(hostButton, !online && !searching);
-            SetActive(joinButton, !online);
-            SetActive(reconnectButton, reconnect);
-            SetActive(readyButton, online && inSession);
-            SetActive(leaveButton, online);
             SetText(joinButtonLabel, searching ? "Отмена" : "Найти игру");
 
             string status;
             if (searching && choosing)
-                status = BuildChoiceStatus();
+                status = choiceStatus ??= BuildChoiceStatus();
             else if (searching)
                 status = "Поиск игры в сети... " + Mathf.CeilToInt(Mathf.Max(0f, searchEndTime - Time.unscaledTime)) + " с";
             else if (online && manager.IsServer && manager.ConnectedClientsIds.Count < RoomController.RequiredPlayers)

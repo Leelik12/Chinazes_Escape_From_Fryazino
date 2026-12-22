@@ -140,17 +140,17 @@ namespace RacingProject.Tutorial
             stepPanel.SetActive(true);
 
             yield return Step(1, "Газ", "Нажмите " + GameKeys.Tag(GameAction.Throttle) + ", чтобы поехать.\nДоедьте по дороге до зелёного маяка.",
-                driveBeacon, () => Reached(driveBeacon));
+                driveBeacon);
 
-            yield return Step(2, "Руль", "" + GameKeys.Tag(GameAction.SteerLeft) + " и " + GameKeys.Tag(GameAction.SteerRight) + " поворачивают руль.\nПройдите повороты до следующего маяка.",
-                turnBeacon, () => Reached(turnBeacon));
+            yield return Step(2, "Руль", GameKeys.Tag(GameAction.SteerLeft) + " и " + GameKeys.Tag(GameAction.SteerRight) + " поворачивают руль.\nПройдите повороты до следующего маяка.",
+                turnBeacon);
 
             yield return Step(3, "Тупик", "Сверните к гаражам и заедьте в тупик до маяка.",
-                deadEndBeacon, () => Reached(deadEndBeacon));
+                deadEndBeacon);
 
             float reverse = 0f;
             yield return Step(4, "Задний ход",
-                "" + GameKeys.Tag(GameAction.Brake) + " — тормоз, а на месте " + GameKeys.Tag(GameAction.Brake) + " включает задний ход.\nВыедьте из тупика задом.",
+                GameKeys.Tag(GameAction.Brake) + " — тормоз, а на месте " + GameKeys.Tag(GameAction.Brake) + " включает задний ход.\nВыедьте из тупика задом.",
                 null, () =>
                 {
                     if (Vector3.Dot(body.linearVelocity, body.transform.forward) < -1.5f) reverse += Time.deltaTime;
@@ -166,7 +166,7 @@ namespace RacingProject.Tutorial
                 }, () => "Нитро: " + Percent(boost / 1.5f));
 
             yield return Step(6, "Стрельбище", "Доедьте до маяка у стрельбища.",
-                rangeBeacon, () => Reached(rangeBeacon));
+                rangeBeacon);
 
             yield return Step(7, "Стрельба",
                 "<b>Мышь</b> — прицел, <b>ЛКМ</b> — огонь. Пулемёт на крыше поворачивается во все стороны.\nУничтожьте подсвеченные машины-мишени — одна стоит у вас за спиной.",
@@ -247,7 +247,6 @@ namespace RacingProject.Tutorial
         private IEnumerator Ambush()
         {
             ShowStep(11, "Засада", "Доедьте до маяка и остановитесь полностью.", stopBeacon);
-            stepProgress.text = "";
             yield return new WaitUntil(() => Reached(stopBeacon) && body.linearVelocity.magnitude < 1.5f);
             ShowBeacon(null);
             stepText.text = "Засада! С холма бьёт гранатомётчик — граната уже летит.\nТак в городе встречают из окон и с машин.";
@@ -285,11 +284,11 @@ namespace RacingProject.Tutorial
         }
 
         // Показывает шаг и ждёт его выполнения; done проверяется каждый кадр
-        private IEnumerator Step(int number, string title, string text, Transform beacon, Func<bool> done,
+        private IEnumerator Step(int number, string title, string text, Transform beacon, Func<bool> done = null,
             Func<string> progress = null, bool showDone = true)
         {
             ShowStep(number, title, text, beacon);
-            while (!done())
+            while (!(done?.Invoke() ?? Reached(beacon)))
             {
                 if (progress != null) stepProgress.text = progress();
                 yield return null;
@@ -336,9 +335,8 @@ namespace RacingProject.Tutorial
 
         public void StartGame()
         {
-            PauseMenu.OverlayOpen = false;
             LanLobby.StartSoloAfterReload();
-            if (lobby != null) lobby.OnLeavePressed();
+            ToMenu();
         }
 
         private void ShowBeacon(Transform beacon)

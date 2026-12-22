@@ -294,7 +294,7 @@ namespace RacingProject.Effects
                     material.clone.SetFloat(ChannelId, 1f);
                     material.clone.SetFloat(SmoothnessId, material.smoothness);
                 }
-                else if (material.albedoSmoothness)
+                else if (material.albedoSmoothness && appliedWet <= 0f)
                 {
                     material.clone.DisableKeyword("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A");
                     material.clone.SetFloat(ChannelId, 0f);
@@ -331,11 +331,16 @@ namespace RacingProject.Effects
             if (sun != null)
             {
                 float headroom = Mathf.Max(0f, lightningIntensity - sunIntensity);
-                sun.intensity = sunIntensity + Mathf.Min(lift, headroom) * StormSheet;
-                sun.color = Color.Lerp(sunColor, lightningColor, StormSheet * (vr ? .12f : .32f));
+                float intensity = sunIntensity + Mathf.Min(lift, headroom) * StormSheet;
+                Color color = Color.Lerp(sunColor, lightningColor, StormSheet * (vr ? .12f : .32f));
+                if (sun.intensity != intensity) sun.intensity = intensity;
+                if (!sun.color.Equals(color)) sun.color = color;
             }
             if (!RacingProject.Management.BunkerAmbience.OwnsAmbient)
-                RenderSettings.ambientLight = ambient * (1f + StormSheet * (vr ? .025f : .071f));
+            {
+                Color fill = ambient * (1f + StormSheet * (vr ? .025f : .071f));
+                if (!RenderSettings.ambientLight.Equals(fill)) RenderSettings.ambientLight = fill;
+            }
         }
 
         // Свет без молний — его меняет время суток (TimeOfDay); вспышки грозы идут поверх него
@@ -349,13 +354,15 @@ namespace RacingProject.Effects
         private static void SetLoop(AudioSource source, float volume)
         {
             if (source == null) return;
-            source.volume = Mathf.MoveTowards(source.volume, volume, Time.deltaTime * 0.5f);
-            if (source.volume > 0.001f && !source.isPlaying)
+            float current = source.volume;
+            float next = Mathf.MoveTowards(current, volume, Time.deltaTime * 0.5f);
+            if (current != next) source.volume = next;
+            if (next > 0.001f && !source.isPlaying)
             {
                 source.time = Random.Range(0f, source.clip.length);
                 source.Play();
             }
-            else if (source.volume <= 0.001f && source.isPlaying)
+            else if (next <= 0.001f && source.isPlaying)
                 source.Stop();
         }
 

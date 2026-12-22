@@ -23,6 +23,7 @@ namespace RacingProject.Effects
         [SerializeField] private float phase;
 
         private Quaternion baseRotation;
+        private Mesh beam;
 
         private void Awake()
         {
@@ -34,7 +35,8 @@ namespace RacingProject.Effects
         {
             var go = new GameObject("Beam", typeof(MeshFilter), typeof(MeshRenderer));
             go.transform.SetParent(transform, false);
-            go.GetComponent<MeshFilter>().sharedMesh = BuildCone(beamLength, beamRadius, beamAlpha);
+            beam = BuildCone(beamLength, beamRadius, beamAlpha);
+            go.GetComponent<MeshFilter>().sharedMesh = beam;
             var renderer = go.GetComponent<MeshRenderer>();
             renderer.sharedMaterial = beamMaterial;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
@@ -74,6 +76,11 @@ namespace RacingProject.Effects
             var mesh = new Mesh { name = "SearchlightBeam", vertices = vertices, colors = colors, uv = uv, triangles = triangles };
             mesh.RecalculateBounds();
             return mesh;
+        }
+
+        private void OnDestroy()
+        {
+            if (beam) Destroy(beam);
         }
 
         private void Update()

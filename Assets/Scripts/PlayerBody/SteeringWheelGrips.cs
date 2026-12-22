@@ -19,8 +19,8 @@ namespace RacingProject.PlayerBody
 
         private void Awake()
         {
-            if (leftGrip != null) { leftPosition = leftGrip.localPosition; leftRotation = leftGrip.localRotation; }
-            if (rightGrip != null) { rightPosition = rightGrip.localPosition; rightRotation = rightGrip.localRotation; }
+            if (leftGrip != null) leftGrip.GetLocalPositionAndRotation(out leftPosition, out leftRotation);
+            if (rightGrip != null) rightGrip.GetLocalPositionAndRotation(out rightPosition, out rightRotation);
         }
 
         // Руль поворачивается в FixedUpdate, а IK читает точки во время анимации, после Update
@@ -36,8 +36,7 @@ namespace RacingProject.PlayerBody
         private static void Place(Transform grip, Quaternion back, Vector3 position, Quaternion rotation)
         {
             if (grip == null) return;
-            grip.localPosition = back * position;
-            grip.localRotation = back * rotation;
+            grip.SetLocalPositionAndRotation(back * position, back * rotation);
         }
     }
 }

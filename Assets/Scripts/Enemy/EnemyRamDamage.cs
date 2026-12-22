@@ -70,7 +70,8 @@ namespace RacingProject.Enemy
 
             nextHitTime = Time.time + hitCooldown;
             Rigidbody playerBody = collision.rigidbody;
-            bool rammed = PlayerRammed(playerBody, collision, out float ramSpeed);
+            Rigidbody ownBody = GetComponent<Rigidbody>();
+            bool rammed = PlayerRammed(playerBody, ownBody, out float ramSpeed);
             int damage = Mathf.Min(maxDamage, Mathf.RoundToInt((speed - minImpactSpeed) * damagePerSpeed));
             if (rammed)
                 damage = Mathf.RoundToInt(damage * rammerDamageScale * RunUpgrades.CrashDamageTaken);
@@ -78,7 +79,7 @@ namespace RacingProject.Enemy
                 player.RequestDamage(damage, transform.position);
             EnemyHealth own = GetComponent<EnemyHealth>();
             if (rammed)
-                Ram(playerBody, collision, ramSpeed, own);
+                Ram(ownBody, playerBody, collision, ramSpeed, own);
             else if (damage > 0)
             {
                 int selfDamage = Mathf.RoundToInt(damage * selfDamageScale);
@@ -101,10 +102,9 @@ namespace RacingProject.Enemy
         }
 
         // Кто кого: таран игроков — если их машина сближалась с врагом заметно быстрее, чем враг с ней
-        private bool PlayerRammed(Rigidbody playerBody, Collision collision, out float ramSpeed)
+        private bool PlayerRammed(Rigidbody playerBody, Rigidbody own, out float ramSpeed)
         {
             ramSpeed = 0f;
-            Rigidbody own = GetComponent<Rigidbody>();
             if (playerBody == null || own == null) return false;
             Vector3 toEnemy = own.worldCenterOfMass - playerBody.worldCenterOfMass;
             toEnemy.y = 0f;
@@ -115,9 +115,8 @@ namespace RacingProject.Enemy
             return ramSpeed >= minRamSpeed && ramSpeed > enemyClosing + 1f;
         }
 
-        private void Ram(Rigidbody playerBody, Collision collision, float ramSpeed, EnemyHealth health)
+        private void Ram(Rigidbody own, Rigidbody playerBody, Collision collision, float ramSpeed, EnemyHealth health)
         {
-            Rigidbody own = GetComponent<Rigidbody>();
             Vector3 point = collision.GetContact(0).point;
             Vector3 hitDirection = playerBody.linearVelocity;
             hitDirection.y = 0f;

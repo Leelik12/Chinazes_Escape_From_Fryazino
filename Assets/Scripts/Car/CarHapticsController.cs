@@ -37,7 +37,7 @@ namespace RacingProject.Car
         [SerializeField] private int guiHeight = 400;
 
         // Счетчики срабатываний
-        private Dictionary<string, int> hapticEventCounts = new Dictionary<string, int>();
+        private readonly Dictionary<string, int> hapticEventCounts = new Dictionary<string, int>();
         private Vector3 lastVelocity;
         private Vector3 smoothedLocalAccel;
         private Vector3 lastPosition;
@@ -55,7 +55,7 @@ namespace RacingProject.Car
         private void Start()
         {
             // Инициализация счетчиков
-            InitializeEventCounters();
+            ResetHapticCounters();
             lastPosition = transform.position;
 
             // Инициализация GUI стиля
@@ -66,11 +66,11 @@ namespace RacingProject.Car
             if (carHealth != null)
             {
                 carHealth.OnDamageTaken += OnCarDamage;
-                carHealth.OnDeath += OnCarDeath;
+                carHealth.OnDeath += PlayLowHealth;
             }
         }
 
-        private void InitializeEventCounters()
+        public void ResetHapticCounters()
         {
             hapticEventCounts.Clear();
             hapticEventCounts.Add(HapticEvents.Acceleration, 0);
@@ -87,7 +87,7 @@ namespace RacingProject.Car
             if (carHealth != null)
             {
                 carHealth.OnDamageTaken -= OnCarDamage;
-                carHealth.OnDeath -= OnCarDeath;
+                carHealth.OnDeath -= PlayLowHealth;
             }
         }
 
@@ -139,7 +139,12 @@ namespace RacingProject.Car
         {
             if (BhapticsLibrary.IsPlayingByEventId(eventId)) return;
 
-            BhapticsLibrary.Play(eventId: eventId, startMillis: 0, intensity: intensity, duration: 0.5f, angleX: 0, offsetY: 0);
+            PlayPulse(eventId, intensity, .5f);
+        }
+
+        private void PlayPulse(string eventId, float intensity, float duration)
+        {
+            BhapticsLibrary.Play(eventId: eventId, startMillis: 0, intensity: intensity, duration: duration, angleX: 0, offsetY: 0);
             hapticEventCounts[eventId]++;
         }
 
@@ -152,10 +157,7 @@ namespace RacingProject.Car
             if (healthPercent <= 0.3f && !lowHealthTriggered)
             {
                 lowHealthTriggered = true;
-                BhapticsLibrary.Play(eventId: HapticEvents.SuitLowHealth, startMillis: 0, intensity: intensityLowHealth, duration: 0.5f, angleX: 0, offsetY: 0);
-                BhapticsLibrary.Play(eventId: HapticEvents.HandsLowHealth, startMillis: 0, intensity: intensityLowHealth, duration: 0.3f, angleX: 0, offsetY: 0);
-                hapticEventCounts[HapticEvents.SuitLowHealth]++;
-                hapticEventCounts[HapticEvents.HandsLowHealth]++;
+                PlayLowHealth();
             }
             else if (healthPercent > 0.3f && lowHealthTriggered)
             {
@@ -163,18 +165,12 @@ namespace RacingProject.Car
             }
         }
 
-        private void OnCarDamage(int damage)
-        {
-            BhapticsLibrary.Play(eventId: HapticEvents.HandsDamage, startMillis: 0, intensity: intensityDamage, duration: 0.3f, angleX: 0, offsetY: 0);
-            hapticEventCounts[HapticEvents.HandsDamage]++;
-        }
+        private void OnCarDamage(int damage) => PlayPulse(HapticEvents.HandsDamage, intensityDamage, .3f);
 
-        private void OnCarDeath()
+        private void PlayLowHealth()
         {
-            BhapticsLibrary.Play(eventId: HapticEvents.SuitLowHealth, startMillis: 0, intensity: intensityLowHealth, duration: 0.5f, angleX: 0, offsetY: 0);
-            BhapticsLibrary.Play(eventId: HapticEvents.HandsLowHealth, startMillis: 0, intensity: intensityLowHealth, duration: 0.3f, angleX: 0, offsetY: 0);
-            hapticEventCounts[HapticEvents.SuitLowHealth]++;
-            hapticEventCounts[HapticEvents.HandsLowHealth]++;
+            PlayPulse(HapticEvents.SuitLowHealth, intensityLowHealth, .5f);
+            PlayPulse(HapticEvents.HandsLowHealth, intensityLowHealth, .3f);
         }
 
         // Отладочная панель только в редакторе и development-сборках
@@ -214,27 +210,13 @@ namespace RacingProject.Car
             // Кнопка сброса счетчиков
             if (GUILayout.Button("Reset Counters", GUILayout.Height(30)))
             {
-                InitializeEventCounters();
+                ResetHapticCounters();
             }
 
             GUILayout.EndArea();
         }
     #endif
 
-        // Метод для сброса счетчиков из других скриптов
-        public void ResetHapticCounters()
-        {
-            InitializeEventCounters();
-        }
-
-        // Метод для получения счетчика конкретного события
-        public int GetEventCount(string eventId)
-        {
-            if (hapticEventCounts.ContainsKey(eventId))
-            {
-                return hapticEventCounts[eventId];
-            }
-            return 0;
-        }
+        public int GetEventCount(string eventId) => hapticEventCounts.TryGetValue(eventId, out int count) ? count : 0;
     }
 }

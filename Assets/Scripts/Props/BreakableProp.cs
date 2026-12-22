@@ -157,6 +157,7 @@ namespace RacingProject.Props
             var chunkUvs = new List<Vector2>[cells];
             var chunkTris = new List<int>[cells, mesh.subMeshCount];
             var remap = new Dictionary<int, int>[cells];
+            int used = 0;
             for (int sub = 0; sub < mesh.subMeshCount; sub++)
             {
                 int[] tris = mesh.GetTriangles(sub);
@@ -169,6 +170,7 @@ namespace RacingProject.Props
                     int cell = (cx * ny + cy) * nz + cz;
                     if (chunkVerts[cell] == null)
                     {
+                        used++;
                         chunkVerts[cell] = new List<Vector3>();
                         chunkNormals[cell] = new List<Vector3>();
                         chunkUvs[cell] = new List<Vector2>();
@@ -191,17 +193,15 @@ namespace RacingProject.Props
                 }
             }
 
-            int used = 0;
-            for (int cell = 0; cell < cells; cell++) if (chunkVerts[cell] != null) used++;
             for (int cell = 0; cell < cells; cell++)
             {
                 if (chunkVerts[cell] == null) continue;
                 // Вершины куска — вокруг его центра, чтобы тело вращалось вокруг себя
                 Vector3 center = Vector3.zero;
-                foreach (Vector3 v in chunkVerts[cell]) center += v;
-                center /= chunkVerts[cell].Count;
-                var local = new List<Vector3>(chunkVerts[cell].Count);
-                foreach (Vector3 v in chunkVerts[cell]) local.Add(v - center);
+                var local = chunkVerts[cell];
+                foreach (Vector3 v in local) center += v;
+                center /= local.Count;
+                for (int i = 0; i < local.Count; i++) local[i] -= center;
 
                 var chunkMesh = new Mesh { name = mesh.name + " chunk" };
                 if (local.Count > 65000) chunkMesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
@@ -215,7 +215,7 @@ namespace RacingProject.Props
                 chunkMesh.subMeshCount = subs.Count;
                 for (int s = 0; s < subs.Count; s++)
                 {
-                    chunkMesh.SetTriangles(chunkTris[cell, subs[s]], s);
+                    chunkMesh.SetTriangles(chunkTris[cell, subs[s]], s, false);
                     mats.Add(materials[Mathf.Min(subs[s], materials.Length - 1)]);
                 }
                 chunkMesh.RecalculateBounds();

@@ -94,6 +94,7 @@ namespace RacingProject.Car
         private bool keyboardSteering;
         private float finalmotor;
         private int currentGear;
+        private int shownGear = -1, shownSpeed = -1;
         private float brakeInput;
         private float reverseHold;
         private bool handbrake;
@@ -215,46 +216,15 @@ namespace RacingProject.Car
             }
             else if (clutchPressed) // коробас отрабатывает только если сцепа выжата
             {
-                if (inputControllerReader.Shifter1)
-                {
-                    currentGear = 1;
-                    if (GearText) GearText.text = "1";
-                }
-                else if (inputControllerReader.Shifter2)
-                {
-                    currentGear = 2;
-                    if (GearText) GearText.text = "2";
-                }
-                else if (inputControllerReader.Shifter3)
-                {
-                    currentGear = 3;
-                    if (GearText) GearText.text = "3";
-                }
-                else if (inputControllerReader.Shifter4)
-                {
-                    currentGear = 4;
-                    if (GearText) GearText.text = "4";
-                }
-                else if (inputControllerReader.Shifter5)
-                {
-                    currentGear = 5;
-                    if (GearText) GearText.text = "5";
-                }
-                else if (inputControllerReader.Shifter6)
-                {
-                    currentGear = 6;
-                    if (GearText) GearText.text = "6";
-                }
-                else if (inputControllerReader.Shifter7)
-                {
-                    currentGear = 7;
-                    if (GearText) GearText.text = "-1";
-                }
-                else
-                {
-                    currentGear = 0;
-                    if (GearText) GearText.text = "N";
-                }
+                if (inputControllerReader.Shifter1) currentGear = 1;
+                else if (inputControllerReader.Shifter2) currentGear = 2;
+                else if (inputControllerReader.Shifter3) currentGear = 3;
+                else if (inputControllerReader.Shifter4) currentGear = 4;
+                else if (inputControllerReader.Shifter5) currentGear = 5;
+                else if (inputControllerReader.Shifter6) currentGear = 6;
+                else if (inputControllerReader.Shifter7) currentGear = 7;
+                else currentGear = 0;
+                UpdateGearGauge();
             }
 
             // Разбитый мотор слабеет, а совсем разбитый ещё и чихает; улучшение «форсированный мотор» добавляет тяги
@@ -267,7 +237,7 @@ namespace RacingProject.Car
             float currentSpeed = rb.linearVelocity.magnitude * 3.6f;
             if (currentGear > 0 && currentGear < gearSpeedLimits.Length)
             {
-                if (currentSpeed >= gearSpeedLimits[currentGear] * Mathf.Lerp(minPower, 1f, DamageHealth()))
+                if (currentSpeed >= gearSpeedLimits[currentGear] * DamageLimit())
                 {
                     finalmotor = 0f; // перестаём ускоряться
                 }
@@ -281,7 +251,7 @@ namespace RacingProject.Car
             if (Engine != null && !Engine.mute) Engine.pitch = misfire ? correction * 0.82f : correction;
 
             // UI
-            UpdateGauges();
+            UpdateSpeedGauge(currentSpeed);
 
             // Передача момента и тормоза на колёса
             foreach (var axleInfo in axleInfos)
@@ -429,7 +399,7 @@ namespace RacingProject.Car
                     currentGear--;
             }
 
-            if (GearText) GearText.text = currentGear == 7 ? "-1" : currentGear == 0 ? "N" : currentGear.ToString();
+            UpdateGearGauge();
         }
 
         private float DamageLimit()
@@ -475,7 +445,7 @@ namespace RacingProject.Car
 
         private float EnginePower(out bool misfire)
         {
-            float power = Mathf.Lerp(minPower, 1f, DamageHealth());
+            float power = DamageLimit();
             misfire = false;
             if (health != null && health.MaxHealth > 0 && (float)health.CurrentHealth / health.MaxHealth < misfireBelow)
             {
@@ -524,10 +494,20 @@ namespace RacingProject.Car
             public bool steering;
         }
 
-        private void UpdateGauges()
+        private void UpdateGearGauge()
         {
-            float speed = rb.linearVelocity.magnitude * 3.6f;
-            if (speedText) speedText.text = $"{Mathf.RoundToInt(speed)} km/h";
+            if (!GearText || currentGear == shownGear) return;
+            shownGear = currentGear;
+            GearText.text = currentGear == 7 ? "-1" : currentGear == 0 ? "N" : currentGear.ToString();
+        }
+
+        private void UpdateSpeedGauge(float speed)
+        {
+            if (!speedText) return;
+            int rounded = Mathf.RoundToInt(speed);
+            if (rounded == shownSpeed) return;
+            shownSpeed = rounded;
+            speedText.text = $"{rounded} km/h";
         }
 
         private void UpdateSteeringWheelVisual()

@@ -85,12 +85,12 @@ namespace RacingProject.Props
         {
             public Pole[] poles;
             public Mesh mesh;
-            public float rest;
-            public bool dirty;
+            public int falling;
         }
 
         private LineState[] states;
         private readonly List<Pole> sparking = new List<Pole>();
+        private Vector2[] zeroUVs = System.Array.Empty<Vector2>();
         private readonly List<Vector3> verts = new List<Vector3>();
         private readonly List<Vector3> norms = new List<Vector3>();
         private readonly List<int> tris = new List<int>();
@@ -142,6 +142,8 @@ namespace RacingProject.Props
         public override void OnDestroy()
         {
             if (Instance == this) Instance = null;
+            if (states != null)
+                foreach (var state in states) if (state?.mesh != null) Destroy(state.mesh);
             base.OnDestroy();
         }
 
@@ -222,6 +224,7 @@ namespace RacingProject.Props
             Pole pole = states[li].poles[pi];
             if (pole.fallen) return;
             pole.fallen = true;
+            states[li].falling++;
             pole.axis = Vector3.Cross(Vector3.up, dir).normalized;
             pole.angle = 3f;
             pole.speed = 25f;
@@ -236,6 +239,7 @@ namespace RacingProject.Props
             for (int li = 0; li < states.Length; li++)
             {
                 LineState state = states[li];
+                if (state.falling == 0) continue;
                 float g = 1.5f * Physics.gravity.magnitude / Mathf.Max(1f, lines[li].height);
                 foreach (Pole pole in state.poles)
                 {
@@ -247,17 +251,13 @@ namespace RacingProject.Props
                     {
                         pole.angle = FallenAngle;
                         pole.landed = true;
+                        state.falling--;
                         pole.landTime = Time.time;
                         Land(li, pole);
                     }
                     pole.root.rotation = Quaternion.AngleAxis(pole.angle, pole.axis) * pole.rest;
-                    state.dirty = true;
                 }
-                if (state.dirty)
-                {
-                    state.dirty = false;
-                    Rebuild(li);
-                }
+                Rebuild(li);
             }
             UpdateSparks();
         }
@@ -384,9 +384,9 @@ namespace RacingProject.Props
             state.mesh.SetVertices(verts);
             state.mesh.SetNormals(norms);
             // Без UV шейдер Lit получает NaN (см. BuildRoadside)
-            state.mesh.SetUVs(0, new Vector2[verts.Count]);
+            if (zeroUVs.Length < verts.Count) zeroUVs = new Vector2[verts.Count];
+            state.mesh.SetUVs(0, zeroUVs, 0, verts.Count);
             state.mesh.SetTriangles(tris, 0);
-            state.mesh.RecalculateBounds();
         }
 
         private void AddSpan(Vector3 a, Vector3 b, float sag, Terrain terrain)
@@ -421,7 +421,7 @@ namespace RacingProject.Props
             Vector3 nu = Vector3.Cross(ax, u).normalized, nv = Vector3.Cross(ax, v).normalized;
             for (int k = 0; k < 4; k++) norms.Add(nu);
             for (int k = 0; k < 4; k++) norms.Add(nv);
-            foreach (int q in new[] { 0, 4 })
+            for (int q = 0; q <= 4; q += 4)
             {
                 tris.Add(bi + q); tris.Add(bi + q + 2); tris.Add(bi + q + 1);
                 tris.Add(bi + q + 1); tris.Add(bi + q + 2); tris.Add(bi + q + 3);

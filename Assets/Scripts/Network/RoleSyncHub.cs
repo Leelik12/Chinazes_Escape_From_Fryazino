@@ -30,7 +30,7 @@ namespace RacingProject.Network
                 return;
 
             PlayerRole role = LocalPlayerRole.Current;
-            if (role == PlayerRole.None)
+            if (role == PlayerRole.None || role == PlayerRole.Solo)
                 return;
 
             sendTimer -= Time.unscaledDeltaTime;

@@ -67,9 +67,8 @@ namespace RacingProject.Management
             {
                 if (menuAction.WasPressedThisFrame())
                 {
-                    SetOpen(true);
-                    // Это нажатие открыло паузу и не должно сразу считаться удержанием на выход
                     pressStart = -1f;
+                    SetOpen(true);
                 }
                 return;
             }
@@ -95,7 +94,7 @@ namespace RacingProject.Management
                 SetOpen(false);
                 return;
             }
-            UpdateText();
+            if (pressStart >= 0f) UpdateText();
         }
 
         private void SetOpen(bool open)

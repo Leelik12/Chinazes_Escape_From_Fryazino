@@ -55,15 +55,14 @@ namespace RacingProject.Management
 
         private static string Player(bool ready, bool you)
         {
-            string state = ready ? "ГОТОВ" : "НЕ ГОТОВ";
-            return you ? "(ВЫ) " + state : state;
+            return you ? (ready ? "(ВЫ) ГОТОВ" : "(ВЫ) НЕ ГОТОВ") : (ready ? "ГОТОВ" : "НЕ ГОТОВ");
         }
 
         private static void Set(TMP_Text target, string text, Color color)
         {
             if (target == null) return;
             if (target.text != text) target.text = text;
-            target.color = color;
+            if (target.color != color) target.color = color;
         }
     }
 }

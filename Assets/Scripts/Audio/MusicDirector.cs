@@ -1,5 +1,4 @@
-﻿using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.Audio;
 using RacingProject.Car;
 using RacingProject.Enemy;
@@ -53,7 +52,7 @@ namespace RacingProject.Audio
         private float heat;
         private float nextScan;
         private float bossLevel;
-        private readonly List<EnemyHealth> enemies = new List<EnemyHealth>();
+        private EnemyHealth[] enemies;
 
         // Накал 0–1 у этого игрока (для отладки)
         public float Intensity => intensity;
@@ -138,11 +137,10 @@ namespace RacingProject.Audio
         private float TargetIntensity()
         {
             if (enemyManager == null || carHealth == null || enemyManager.BreakActive) return 0f;
-            if (Time.time >= nextScan)
+            if (enemies == null || Time.time >= nextScan)
             {
                 nextScan = Time.time + 1f;
-                enemies.Clear();
-                enemies.AddRange(FindObjectsByType<EnemyHealth>(FindObjectsSortMode.None));
+                enemies = FindObjectsByType<EnemyHealth>(FindObjectsSortMode.None);
             }
             Vector3 car = carHealth.transform.position;
             float near = 0f;
@@ -185,23 +183,22 @@ namespace RacingProject.Audio
         // вместо музыки боя
         private void ApplyMagnitola(bool inRound)
         {
-            foreach (Magnitola magnitola in FindMagnitolas())
-                if (magnitola.audioSource != null)
-                    magnitola.audioSource.mute = inRound && !magnitolaOn;
+            bool mute = inRound && !magnitolaOn;
+            if (magnitolas == null || Time.time >= nextMagnitolaScan)
+            {
+                magnitolas = FindObjectsByType<Magnitola>(FindObjectsSortMode.None);
+                nextMagnitolaScan = Time.time + 2f;
+            }
+            else if (mute == lastMute) return;
+
+            lastMute = mute;
+            foreach (var radio in magnitolas)
+                if (radio && radio.audioSource) radio.audioSource.mute = mute;
         }
 
         private Magnitola[] magnitolas;
         private float nextMagnitolaScan;
-
-        private Magnitola[] FindMagnitolas()
-        {
-            if (magnitolas == null || Time.time >= nextMagnitolaScan)
-            {
-                nextMagnitolaScan = Time.time + 2f;
-                magnitolas = FindObjectsByType<Magnitola>(FindObjectsSortMode.None);
-            }
-            return magnitolas;
-        }
+        private bool lastMute;
 
         private AudioSource MakeSource(string name)
         {

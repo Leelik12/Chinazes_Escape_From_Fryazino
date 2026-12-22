@@ -38,28 +38,15 @@ namespace RacingProject
                 triggerValue = m_TriggerInput.ReadValue();
                 gripValue = m_GripInput.ReadValue();
 
-                // Применяем на своём аниматоре
-                animator.SetFloat(TriggerParam, triggerValue);
-                animator.SetFloat(GripParam, gripValue);
             }
             else
             {
-                // Плавная интерполяция значений с сети
                 triggerValue = Mathf.Lerp(triggerValue, networkTrigger, Time.deltaTime * smoothSpeed);
                 gripValue = Mathf.Lerp(gripValue, networkGrip, Time.deltaTime * smoothSpeed);
+            }
 
-                animator.SetFloat(TriggerParam, triggerValue);
-                animator.SetFloat(GripParam, gripValue);
-            }
-            if (IsDriver)
-            {
-                animator.SetFloat(TriggerParam, 0f);
-                animator.SetFloat(GripParam, gripStatic);
-            }
-            if (RightHand)
-            {
-                animator.SetFloat(GripParam, 1f);
-            }
+            animator.SetFloat(TriggerParam, IsDriver ? 0f : triggerValue);
+            animator.SetFloat(GripParam, RightHand ? 1f : IsDriver ? gripStatic : gripValue);
         }
 
         // Синхронизация по сети

@@ -34,7 +34,7 @@ namespace RacingProject.Pickups
 
         private const int All = int.MaxValue;
         private readonly NetworkVariable<int> activeMask = new NetworkVariable<int>(All);
-        private float[] respawnAt;
+        private PickupSlots slots;
 
         private struct ServerDrop
         {
@@ -51,20 +51,20 @@ namespace RacingProject.Pickups
 
         public override void OnNetworkSpawn()
         {
-            respawnAt = new float[crates.Length];
+            slots = new PickupSlots(crates, () => launcher.AddAmmo(rocketsPerCrate), PickedUpRpc);
             if (IsServer)
             {
                 activeMask.Value = All;
                 if (enemyManager != null) enemyManager.ServerEnemySpawned += OnEnemySpawned;
             }
-            activeMask.OnValueChanged += OnMaskChanged;
-            ApplyMask(activeMask.Value);
+            activeMask.OnValueChanged += slots.OnMaskChanged;
+            slots.Show(activeMask.Value);
         }
 
         public override void OnNetworkDespawn()
         {
             if (enemyManager != null) enemyManager.ServerEnemySpawned -= OnEnemySpawned;
-            activeMask.OnValueChanged -= OnMaskChanged;
+            activeMask.OnValueChanged -= slots.OnMaskChanged;
         }
 
         private void OnEnemySpawned(GameObject enemy)
@@ -87,22 +87,7 @@ namespace RacingProject.Pickups
         {
             if (!IsServer || !IsSpawned || car == null || launcher == null) return;
             Vector3 carPosition = car.position;
-            int mask = activeMask.Value;
-            for (int i = 0; i < crates.Length; i++)
-            {
-                if ((mask & (1 << i)) == 0)
-                {
-                    if (Time.time >= respawnAt[i]) mask |= 1 << i;
-                    continue;
-                }
-                if (crates[i] != null && (crates[i].transform.position - carPosition).sqrMagnitude <= pickupRadius * pickupRadius
-                    && launcher.AddAmmo(rocketsPerCrate))
-                {
-                    mask &= ~(1 << i);
-                    respawnAt[i] = Time.time + respawnTime;
-                    PickedUpRpc();
-                }
-            }
+            int mask = slots.Tick(activeMask.Value, carPosition, pickupRadius, respawnTime);
             if (mask != activeMask.Value) activeMask.Value = mask;
 
             finished.Clear();
@@ -133,14 +118,7 @@ namespace RacingProject.Pickups
         {
             if (!IsServer || dropTemplate == null) return;
             position += new Vector3(Random.Range(-1f, 1f), 0f, Random.Range(-1f, 1f)).normalized * 2.5f;
-            int count = Physics.RaycastNonAlloc(position + Vector3.up * 4f, Vector3.down, groundHits, 30f, groundMask, QueryTriggerInteraction.Ignore);
-            float nearest = float.MaxValue;
-            for (int i = 0; i < count; i++)
-            {
-                if (groundHits[i].distance >= nearest || groundHits[i].collider.GetComponentInParent<EnemyHealth>() != null) continue;
-                nearest = groundHits[i].distance;
-                position = groundHits[i].point;
-            }
+            position = PickupGround.Below(position, groundHits, groundMask);
             int id = ++dropCounter;
             serverDrops[id] = new ServerDrop { position = position, expireAt = Time.time + dropLifetime, rockets = rockets };
             DropRpc(id, position);
@@ -172,15 +150,5 @@ namespace RacingProject.Pickups
             if (pickupSound != null) pickupSound.Play();
         }
 
-        private void OnMaskChanged(int previous, int current)
-        {
-            ApplyMask(current);
-        }
-
-        private void ApplyMask(int mask)
-        {
-            for (int i = 0; i < crates.Length; i++)
-                if (crates[i] != null) crates[i].SetActive((mask & (1 << i)) != 0);
-        }
     }
 }

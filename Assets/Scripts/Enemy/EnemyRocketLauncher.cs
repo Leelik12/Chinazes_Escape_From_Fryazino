@@ -72,17 +72,7 @@ namespace RacingProject.Enemy
 
         private void Start()
         {
-            RefreshTarget();
-        }
-
-        // Цель ищется заново, если пропала (машину пересоздали, сцена догрузилась позже врага)
-        private bool RefreshTarget()
-        {
-            Transform previous = target;
-            if (!PlayerCarTarget.Refresh(ref target)) return false;
-            if (target != previous || targetBody == null)
-                targetBody = target.GetComponentInParent<Rigidbody>();
-            return true;
+            PlayerCarTarget.Refresh(ref target, ref targetBody);
         }
 
         public override void OnNetworkSpawn()
@@ -129,7 +119,7 @@ namespace RacingProject.Enemy
 
         private void HandleAiming()
         {
-            if (!RefreshTarget()) return;
+            if (!PlayerCarTarget.Refresh(ref target, ref targetBody)) return;
 
             Vector3 muzzle = firePoint != null ? firePoint.position : transform.position;
             Vector3 aimPoint = target.position + Vector3.up * aimHeight;

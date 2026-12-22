@@ -20,6 +20,7 @@ namespace RacingProject.Management
 
         private Canvas canvas;
         private CanvasGroup group;
+        private Material overlayMaterial;
         private float from, to, start, duration;
         private float handoffDeadline;
         private int handoffFrames, handoffLastFrame;
@@ -101,10 +102,10 @@ namespace RacingProject.Management
             var image = black.GetComponent<Image>();
             image.color = Color.black;
             image.raycastTarget = false;
-            var material = new Material(Canvas.GetDefaultCanvasMaterial());
-            material.SetInt("unity_GUIZTestMode", ZTestAlways);
-            material.renderQueue = OverlayQueue;
-            image.material = material;
+            overlayMaterial = new Material(Canvas.GetDefaultCanvasMaterial());
+            overlayMaterial.SetInt("unity_GUIZTestMode", ZTestAlways);
+            overlayMaterial.renderQueue = OverlayQueue;
+            image.material = overlayMaterial;
         }
 
         private void OnEnable()
@@ -123,6 +124,7 @@ namespace RacingProject.Management
         private void OnDestroy()
         {
             if (instance == this) instance = null;
+            if (overlayMaterial != null) Destroy(overlayMaterial);
         }
 
         // Шлем обновляет позу камеры прямо перед кадром, поэтому холст подтягивается и здесь

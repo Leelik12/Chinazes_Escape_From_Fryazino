@@ -155,23 +155,24 @@ namespace RacingProject.Props
                 if (car == null) continue;
                 float s = front - i * carPitch;
                 bool inside = s > carPitch * 0.5f && s < LineLength - carPitch * 0.5f;
-                if (car.gameObject.activeSelf != inside)
+                if (!inside)
                 {
-                    car.gameObject.SetActive(inside);
-                    if (inside)
-                    {
-                        Pose(s, out Vector3 p, out Quaternion r, i == cars.Length - 1);
-                        car.position = p;
-                        car.rotation = r;
-                        car.transform.SetPositionAndRotation(p, r);
-                        if (rumble[i] != null) rumble[i].Play();
-                    }
+                    if (car.gameObject.activeSelf) car.gameObject.SetActive(false);
+                    continue;
                 }
-                if (!inside) continue;
+                bool entering = !car.gameObject.activeSelf;
+                if (entering) car.gameObject.SetActive(true);
                 Pose(s, out Vector3 position, out Quaternion rotation, i == cars.Length - 1);
+                if (entering)
+                {
+                    car.position = position;
+                    car.rotation = rotation;
+                    car.transform.SetPositionAndRotation(position, rotation);
+                    if (rumble[i] != null) rumble[i].Play();
+                }
                 car.MovePosition(position);
                 car.MoveRotation(rotation);
-                if (server) HitAlong(car, position, rotation);
+                if (server) HitAlong(car, rotation);
             }
             UpdateCrossings(front, front - Span);
         }
@@ -208,7 +209,7 @@ namespace RacingProject.Props
         }
 
         // Сервер: кто оказался в габарите вагона — машине игроков урон (с паузой), враг сносится
-        private void HitAlong(Rigidbody car, Vector3 position, Quaternion rotation)
+        private void HitAlong(Rigidbody car, Quaternion rotation)
         {
             BoxCollider box = car.GetComponent<BoxCollider>();
             if (box == null) return;

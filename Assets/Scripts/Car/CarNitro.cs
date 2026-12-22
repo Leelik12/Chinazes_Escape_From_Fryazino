@@ -115,7 +115,7 @@ namespace RacingProject.Car
             if (IsServer && IsSpawned && PauseMenu.BlocksInput && LocalPlayerRole.Controls(PlayerRole.Driver) && IsPressed())
                 requireBoostRelease = true;
 
-            bool isBoosting = IsSpawned && boosting.Value;
+            bool isBoosting = Boosting;
             if (isBoosting != shownBoosting)
             {
                 shownBoosting = isBoosting;
@@ -133,7 +133,7 @@ namespace RacingProject.Car
                 }
             }
 
-            float shownCharge = IsSpawned ? networkCharge.Value : 1f;
+            float shownCharge = Charge01;
             int percent = Mathf.RoundToInt(shownCharge * 100f);
             if (percent != shownPercent)
             {

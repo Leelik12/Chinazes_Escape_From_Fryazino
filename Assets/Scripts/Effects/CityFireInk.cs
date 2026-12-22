@@ -7,9 +7,8 @@ namespace RacingProject.Effects
     internal sealed class CityFireInk : MonoBehaviour
     {
         readonly Material[] styles=new Material[4];
-        readonly System.Collections.Generic.List<ParticleSystemRenderer> changed = new System.Collections.Generic.List<ParticleSystemRenderer>();
-        readonly System.Collections.Generic.List<Material> previous = new System.Collections.Generic.List<Material>();
-        float sampleAt;
+        readonly System.Collections.Generic.List<(ParticleSystemRenderer renderer, Material original)> changed = new();
+        float sampleAt, appliedNight = -1f;
         static readonly int Night=Shader.PropertyToID("_Night");
         void Start()
         {
@@ -36,7 +35,7 @@ namespace RacingProject.Effects
                 bool fire=ps.name=="Fire";
                 if(!fire&&ps.name!="Smoke")continue;
                 if(!ps.TryGetComponent<ParticleSystemRenderer>(out var r))continue;
-                changed.Add(r);previous.Add(r.sharedMaterial);
+                changed.Add((r,r.sharedMaterial));
                 r.sharedMaterial=styles[(far?2:0)+(fire?0:1)];
                 r.renderMode=ParticleSystemRenderMode.Billboard;
                 r.alignment=ParticleSystemRenderSpace.View; r.shadowCastingMode=ShadowCastingMode.Off;
@@ -54,11 +53,14 @@ namespace RacingProject.Effects
         void Update()
         {
             if(Time.unscaledTime<sampleAt)return;sampleAt=Time.unscaledTime+.25f;
-            foreach(var m in styles)if(m)m.SetFloat(Night,TimeOfDay.Night);
+            float night=TimeOfDay.Night;
+            if(appliedNight==night)return;
+            appliedNight=night;
+            foreach(var m in styles)if(m)m.SetFloat(Night,night);
         }
         void OnDestroy()
         {
-            for(int i=0;i<changed.Count;i++)if(changed[i])changed[i].sharedMaterial=previous[i];
+            foreach(var slot in changed)if(slot.renderer)slot.renderer.sharedMaterial=slot.original;
             foreach(var m in styles)if(m)Destroy(m);
         }
     }

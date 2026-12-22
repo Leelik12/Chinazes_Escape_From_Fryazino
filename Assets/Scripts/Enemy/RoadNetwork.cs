@@ -30,6 +30,28 @@ namespace RacingProject.Enemy
         // Ячейка сетки → отрезки дорог (номер дороги, номер точки начала отрезка)
         private readonly Dictionary<Vector2Int, List<Vector2Int>> grid = new Dictionary<Vector2Int, List<Vector2Int>>();
 
+        private readonly List<Vector3> pointCandidates = new List<Vector3>();
+
+        internal static bool TryPickPoint(Vector3 from, Vector2 range, out Vector3 result)
+        {
+            result = from;
+            RoadNetwork roads = RoadNetwork.Instance;
+            if (roads == null || roads.Roads == null) return false;
+            List<Vector3> candidates = roads.pointCandidates;
+            candidates.Clear();
+            foreach (RoadNetwork.Road road in roads.Roads)
+                foreach (Vector3 p in road.points)
+                {
+                    Vector3 d = p - from;
+                    d.y = 0f;
+                    float distance = d.magnitude;
+                    if (distance >= range.x && distance <= range.y) candidates.Add(p);
+                }
+            if (candidates.Count == 0) return false;
+            result = candidates[Random.Range(0, candidates.Count)];
+            return true;
+        }
+
         public void SetRoads(Road[] value)
         {
             roads = value;

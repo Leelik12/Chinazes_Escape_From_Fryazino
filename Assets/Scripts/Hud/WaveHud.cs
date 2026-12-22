@@ -47,6 +47,7 @@ namespace RacingProject.Hud
         private const float CardSpacing = 34f;
         // Скорость печати, букв в секунду
         private const float TypeSpeed = 38f;
+        private static readonly Key[] ChoiceKeys = { Key.Digit1, Key.Digit2, Key.Digit3 };
 
         private readonly List<RunUpgrades.Card> cards = new List<RunUpgrades.Card>();
         private bool choiceSent;
@@ -325,9 +326,8 @@ namespace RacingProject.Hud
         {
             if (cards.Count == 0 || choiceSent || Keyboard.current == null) return;
             if (LocalPlayerRole.Current == PlayerRole.Driver) return;
-            Key[] keys = { Key.Digit1, Key.Digit2, Key.Digit3 };
-            for (int i = 0; i < cards.Count && i < keys.Length; i++)
-                if (Keyboard.current[keys[i]].wasPressedThisFrame)
+            for (int i = 0; i < cards.Count && i < ChoiceKeys.Length; i++)
+                if (Keyboard.current[ChoiceKeys[i]].wasPressedThisFrame)
                     Choose(i);
         }
 
@@ -452,43 +452,39 @@ namespace RacingProject.Hud
             hintLabel = CreateText(go.transform, "Hint", textFont, 22f, PhosphorDim, new Vector2(0f, 175f), new Vector2(1600f, 34f), true);
 
             // Рация: панель сверху слева, подпись «рация · штаб» и текст в две строки
-            var radioGo = new GameObject("Radio", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
-            radioGo.transform.SetParent(go.transform, false);
-            radioRect = (RectTransform)radioGo.transform;
-            radioRect.anchoredPosition = new Vector2(-500f, 420f);
-            radioRect.sizeDelta = new Vector2(820f, 112f);
-            radioGo.GetComponent<Image>().color = Panel;
-            radioGroup = radioGo.GetComponent<CanvasGroup>();
-            radioGroup.alpha = 0f;
-            radioGroup.blocksRaycasts = false;
-            radioFrom = CreateText(radioGo.transform, "From", textFont, 17f, PhosphorDim, new Vector2(0f, 38f), new Vector2(780f, 24f), true);
-            radioFrom.alignment = TextAlignmentOptions.Left;
-            radioText = CreateText(radioGo.transform, "Text", textFont, 23f, TextLight, new Vector2(0f, -12f), new Vector2(780f, 66f), false);
-            radioText.alignment = TextAlignmentOptions.TopLeft;
-            radioText.textWrappingMode = TextWrappingModes.Normal;
+            radioGroup = CreateNotice("Radio", -500f, 820f, textFont, 23f, TextLight, out radioFrom, out radioText);
+            radioRect = (RectTransform)radioGroup.transform;
 
             // Достижение: панель сверху справа, подпись «достижение» и название с описанием
-            var achievementGo = new GameObject("Achievement", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
-            achievementGo.transform.SetParent(go.transform, false);
-            var achievementRect = (RectTransform)achievementGo.transform;
-            achievementRect.anchoredPosition = new Vector2(620f, 420f);
-            achievementRect.sizeDelta = new Vector2(560f, 112f);
-            achievementGo.GetComponent<Image>().color = Panel;
-            achievementGroup = achievementGo.GetComponent<CanvasGroup>();
-            achievementGroup.alpha = 0f;
-            achievementGroup.blocksRaycasts = false;
-            var achievementFrom = CreateText(achievementGo.transform, "From", textFont, 17f, PhosphorDim, new Vector2(0f, 38f), new Vector2(520f, 24f), true);
-            achievementFrom.alignment = TextAlignmentOptions.Left;
+            achievementGroup = CreateNotice("Achievement", 620f, 560f, titleFont, 26f, Phosphor,
+                out var achievementFrom, out achievementText);
             achievementFrom.text = "достижение получено";
-            achievementText = CreateText(achievementGo.transform, "Text", titleFont, 26f, Phosphor, new Vector2(0f, -12f), new Vector2(520f, 66f), false);
-            achievementText.alignment = TextAlignmentOptions.TopLeft;
-            achievementText.textWrappingMode = TextWrappingModes.Normal;
 
             var row = new GameObject("Cards", typeof(RectTransform));
             row.transform.SetParent(go.transform, false);
             cardRow = (RectTransform)row.transform;
             cardRow.anchoredPosition = new Vector2(0f, 20f);
             cardRow.sizeDelta = new Vector2(3f * CardWidth + 2f * CardSpacing, CardHeight);
+        }
+
+        private CanvasGroup CreateNotice(string name, float x, float width, TMP_FontAsset bodyFont, float bodySize,
+            Color bodyColor, out TextMeshProUGUI heading, out TextMeshProUGUI body)
+        {
+            var panel = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
+            var rect = (RectTransform)panel.transform;
+            rect.SetParent(rootRect, false);
+            rect.anchoredPosition = new Vector2(x, 420f);
+            rect.sizeDelta = new Vector2(width, 112f);
+            panel.GetComponent<Image>().color = Panel;
+            var group = panel.GetComponent<CanvasGroup>();
+            group.alpha = 0f;
+            group.blocksRaycasts = false;
+            heading = CreateText(rect, "From", textFont, 17f, PhosphorDim, new Vector2(0f, 38f), new Vector2(width - 40f, 24f), true);
+            heading.alignment = TextAlignmentOptions.Left;
+            body = CreateText(rect, "Text", bodyFont, bodySize, bodyColor, new Vector2(0f, -12f), new Vector2(width - 40f, 66f), false);
+            body.alignment = TextAlignmentOptions.TopLeft;
+            body.textWrappingMode = TextWrappingModes.Normal;
+            return group;
         }
 
         private void RebuildCards()

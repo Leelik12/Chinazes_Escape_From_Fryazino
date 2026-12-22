@@ -115,36 +115,13 @@ namespace RacingProject.Enemy
 
         private void OnAnimatorIK(int layerIndex)
         {
-            SetHand(AvatarIKGoal.LeftHand, leftGrip);
-            SetHand(AvatarIKGoal.RightHand, rightGrip);
-            SetElbow(AvatarIKHint.LeftElbow, HumanBodyBones.LeftUpperArm, AvatarIKGoal.LeftHand, -1f);
-            SetElbow(AvatarIKHint.RightElbow, HumanBodyBones.RightUpperArm, AvatarIKGoal.RightHand, 1f);
+            CrewArmIK.Apply(animator, leftGrip, rightGrip, elbowHintOffset);
 
             if (launcher != null)
             {
                 animator.SetLookAtWeight(1f, 0.3f, 1f, 1f, 0.5f);
                 animator.SetLookAtPosition(launcher.transform.position + launcher.transform.forward * 30f);
             }
-        }
-
-        private void SetHand(AvatarIKGoal goal, Transform grip)
-        {
-            if (grip == null) return;
-            animator.SetIKPositionWeight(goal, 1f);
-            animator.SetIKRotationWeight(goal, 1f);
-            animator.SetIKPosition(goal, grip.position);
-            animator.SetIKRotation(goal, grip.rotation);
-        }
-
-        // Локоть отводится наружу и вниз от середины плеча и кисти, иначе IK выворачивает его внутрь
-        private void SetElbow(AvatarIKHint hint, HumanBodyBones upperArm, AvatarIKGoal hand, float sideSign)
-        {
-            Transform shoulderBone = animator.GetBoneTransform(upperArm);
-            if (shoulderBone == null) return;
-            Vector3 middle = (shoulderBone.position + animator.GetIKPosition(hand)) / 2f;
-            Vector3 offset = new Vector3(elbowHintOffset.x * sideSign, elbowHintOffset.y, elbowHintOffset.z);
-            animator.SetIKHintPositionWeight(hint, 1f);
-            animator.SetIKHintPosition(hint, middle + transform.TransformVector(offset));
         }
     }
 }

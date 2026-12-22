@@ -88,12 +88,6 @@ namespace RacingProject.Car
             main.startColor=new ParticleSystem.MinMaxGradient(new Color(1f,.64f,.25f),new Color(1f,.89f,.64f));
         }
 
-        private float Unit()
-        {
-            rng ^= rng<<13; rng ^= rng>>17; rng ^= rng<<5;
-            return (rng>>8)*(1f/16777216f);
-        }
-
         private void Update()
         {
             if(!ready || Time.deltaTime<=0f) return;
@@ -128,10 +122,10 @@ namespace RacingProject.Car
         private void Exhaust(Transform tip)
         {
             if(tip==null) return;
-            float v=Unit();
+            float v=WakeBrush.NextUnit(ref rng);
             Vector3 rear=-transform.forward;
             WakeBrush.Emit(condense,tip.position+rear*(.08f+v*.19f),carried*.72f+rear*(2.1f+2.6f*v)+transform.up*(.33f+.6f*v),
-                .17f+.20f*v,.27f+.22f*v,new Color(.68f,.78f,.87f,.18f+.11f*WheelEffects.Wetness),Unit()*360f);
+                .17f+.20f*v,.27f+.22f*v,new Color(.68f,.78f,.87f,.18f+.11f*WheelEffects.Wetness),WakeBrush.NextUnit(ref rng)*360f);
         }
 
         private void NozzleKick(Transform tip,bool ignition)
@@ -140,7 +134,7 @@ namespace RacingProject.Car
             int count=ignition?4:6;
             for(int i=0;i<count;i++)
             {
-                float v=Unit(), q=Unit();
+                float v=WakeBrush.NextUnit(ref rng), q=WakeBrush.NextUnit(ref rng);
                 Vector3 vel=carried*.87f-transform.forward*(ignition?4.0f+3.0f*v:1.8f+1.8f*v)+
                     transform.right*(q-.5f)*.7f+transform.up*(.30f+v*.5f);
                 WakeBrush.Emit(ignition?shimmer:condense,tip.position,vel,
@@ -159,7 +153,7 @@ namespace RacingProject.Car
             outward=outward.sqrMagnitude>.01f ? outward.normalized : -transform.forward;
             for(int i=0;i<count;i++)
             {
-                float v=Unit(),q=Unit();
+                float v=WakeBrush.NextUnit(ref rng),q=WakeBrush.NextUnit(ref rng);
                 WakeBrush.Emit(flakes,point,carried*.44f+outward*(.4f+v*1.9f)+transform.right*(q-.5f)*1.8f+Vector3.up*(.6f+v*2.7f),
                     .045f+.063f*q,.22f+.37f*v,Color.Lerp(new Color(.35f,.38f,.42f),new Color(.72f,.75f,.73f),q),v*360f);
             }
@@ -170,9 +164,9 @@ namespace RacingProject.Car
             if(!ready || !glass) return;
             for(int i=0;i<Mathf.Clamp(4+count*2,4,12);i++)
             {
-                float v=Unit();
-                WakeBrush.Emit(flakes,point,carried*.65f+transform.right*(Unit()-.5f)*3.1f+Vector3.up*(.4f+v*2.5f),
-                    .065f+v*.085f,.28f+v*.41f,new Color(.62f,.82f,.9f,.83f),Unit()*360f);
+                float v=WakeBrush.NextUnit(ref rng);
+                WakeBrush.Emit(flakes,point,carried*.65f+transform.right*(WakeBrush.NextUnit(ref rng)-.5f)*3.1f+Vector3.up*(.4f+v*2.5f),
+                    .065f+v*.085f,.28f+v*.41f,new Color(.62f,.82f,.9f,.83f),WakeBrush.NextUnit(ref rng)*360f);
             }
         }
     }

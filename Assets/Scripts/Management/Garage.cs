@@ -53,9 +53,11 @@ namespace RacingProject.Management
 
         public static bool TryBuy(Perk perk)
         {
-            if (Maxed(perk) || Coins < Cost(perk)) return false;
-            PlayerPrefs.SetInt(CoinsKey, Coins - Cost(perk));
-            PlayerPrefs.SetInt(LevelKey + perk, Level(perk) + 1);
+            int level = Level(perk), coins = Coins;
+            int cost = BaseCosts[(int)perk] * (level + 1);
+            if (level >= MaxLevel(perk) || coins < cost) return false;
+            PlayerPrefs.SetInt(CoinsKey, coins - cost);
+            PlayerPrefs.SetInt(LevelKey + perk, level + 1);
             PlayerPrefs.Save();
             Changed?.Invoke();
             return true;

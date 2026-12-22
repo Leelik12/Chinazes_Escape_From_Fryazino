@@ -40,12 +40,6 @@ namespace RacingProject.Car
             seed ^= unchecked((uint)GetInstanceID());
         }
 
-        private float Unit()
-        {
-            seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
-            return (seed >> 8) * (1f / 16777216f);
-        }
-
         private static void Rate(ParticleSystem p, float r)
         {
             if (p == null) return;
@@ -104,7 +98,7 @@ namespace RacingProject.Car
                 float alpha=pigment.a; pigment.a=alpha*dry*(.64f+.31f*settle);
                 for (int j=0;j<count;j++)
                 {
-                    float r=Unit(), q=Unit();
+                    float r=WakeBrush.NextUnit(ref seed), q=WakeBrush.NextUnit(ref seed);
                     Vector3 velocity=outside*(.55f+1.15f*r)-roll*(.30f+q*.96f)+normal*(.18f+.36f*r);
                     WakeBrush.Emit(compression,origin+outside*(r*.14f),velocity,.17f+q*.24f,.22f+.19f*q,pigment,r*360f);
                 }
@@ -117,7 +111,7 @@ namespace RacingProject.Car
             while (sprayBudget >= 1f)
             {
                 sprayBudget--;
-                float r=Unit(), q=Unit();
+                float r=WakeBrush.NextUnit(ref seed), q=WakeBrush.NextUnit(ref seed);
                 WakeBrush.Emit(spray, origin + outside * (.03f+.08f*r),
                     -roll*(1.0f+drive*3.0f+r) + normal*(.65f+1.4f*q) + outside*(1.2f+1.65f*r),
                     Mathf.Lerp(.10f,.22f,r), .22f+.18f*q, new Color(.68f,.84f,.96f,.50f+.22f*r), r*360f);
@@ -125,7 +119,7 @@ namespace RacingProject.Car
             while (chipBudget >= 1f)
             {
                 chipBudget--;
-                float r=Unit(), q=Unit();
+                float r=WakeBrush.NextUnit(ref seed), q=WakeBrush.NextUnit(ref seed);
                 Vector3 v=-roll*(1.3f+2.7f*r) + normal*(.85f+1.45f*q) + outside*(.56f+1.28f*r);
                 if (stones)
                 {
@@ -133,7 +127,7 @@ namespace RacingProject.Car
                     Color rock = Color.Lerp(new Color(.29f,.30f,.28f),new Color(.75f,.63f,.50f),q) * Mathf.Lerp(1f,.72f,wet);
                     rock.a=1f;
                     if (gravel != null)
-                        WakeBrush.Stone(gravel,origin,v,Mathf.Lerp(.04f,.098f,r),.27f+.25f*q,rock,new Vector3(r*360f,q*360f,Unit()*360f));
+                        WakeBrush.Stone(gravel,origin,v,Mathf.Lerp(.04f,.098f,r),.27f+.25f*q,rock,new Vector3(r*360f,q*360f,WakeBrush.NextUnit(ref seed)*360f));
                     else WakeBrush.Emit(chips,origin,v,.06f+r*.042f,.32f+q*.15f,rock,r*360f);
                 }
                 else if (grass && dry > .18f)
@@ -149,6 +143,15 @@ namespace RacingProject.Car
 
     internal static class WakeBrush
     {
+        // Each effect keeps its own stream so unrelated emission never changes its sequence.
+        internal static float NextUnit(ref uint state)
+        {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            return (state >> 8) * (1f / 16777216f);
+        }
+
         private static Material volume, detail, hot;
         internal static Material Volume => volume != null ? volume : volume=Resources.Load<Material>("Fx/RP_WakeVolumeMat");
         internal static Material Detail => detail != null ? detail : detail=Resources.Load<Material>("Fx/RP_WakeDetailMat");

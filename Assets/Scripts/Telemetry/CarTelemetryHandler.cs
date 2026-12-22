@@ -132,10 +132,10 @@ namespace RacingProject.Telemetry
             sending = false;
         }
 
-        private float NormalizeAngle(float angle) // нормализуем угол в диапазон -180 до 180
+        private static float SurfaceAngle(float degrees)
         {
-            angle = angle > 180 ? angle - 360 : angle;
-            return angle;
+            float signed = degrees > 180f ? degrees - 360f : degrees;
+            return Mathf.Clamp(signed, -maxPlatformAngle, maxPlatformAngle);
         }
 
         private void UpdatePlatformVelocity() // отправка данных о скорости на платформу
@@ -166,14 +166,9 @@ namespace RacingProject.Telemetry
 
         private void UpdatePlatformAngles()
         {
-            float targetPitch = NormalizeAngle(vehicleTransform.eulerAngles.x); // учет наклона поверхности
-            targetPitch = Mathf.Clamp(targetPitch, -maxPlatformAngle, maxPlatformAngle);
-            currentPitch = Mathf.Lerp(currentPitch, targetPitch, 0.04f);
-
-            //---------------------------------------------------------------------------
-            float targetRoll = NormalizeAngle(vehicleTransform.eulerAngles.z);
-            targetRoll = Mathf.Clamp(targetRoll, -maxPlatformAngle, maxPlatformAngle);
-            currentRoll = Mathf.Lerp(currentRoll, targetRoll, 0.04f);
+            Vector3 angles = vehicleTransform.eulerAngles;
+            currentPitch = Mathf.Lerp(currentPitch, SurfaceAngle(angles.x), 0.04f);
+            currentRoll = Mathf.Lerp(currentRoll, SurfaceAngle(angles.z), 0.04f);
         }
 
         // Водитель отправляет данные, стрелок получает и применяет

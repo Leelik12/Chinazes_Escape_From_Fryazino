@@ -37,8 +37,6 @@ namespace RacingProject.Props
         {
             public int colliders;
             public float underwater;
-            public float lastSplash = float.NegativeInfinity;
-            public Vector3 lastPosition;
         }
 
         private static readonly List<WaterVolume> volumes = new List<WaterVolume>();
@@ -94,11 +92,11 @@ namespace RacingProject.Props
             if (body == null) return;
             if (!inside.TryGetValue(body, out Entry entry))
             {
-                entry = new Entry { lastPosition = body.position };
+                entry = new Entry();
                 inside.Add(body, entry);
             }
             entry.colliders++;
-            if (entry.colliders == 1) Splash(body, entry);
+            if (entry.colliders == 1) Splash(body);
         }
 
         private void OnTriggerExit(Collider other)
@@ -108,12 +106,9 @@ namespace RacingProject.Props
             if (--entry.colliders <= 0) inside.Remove(body);
         }
 
-        private void Splash(Rigidbody body, Entry entry)
+        private void Splash(Rigidbody body)
         {
-            if (Time.time - entry.lastSplash < 1.5f) return;
-            entry.lastSplash = Time.time;
-            // У клиента тело кинематическое и скорости не знает — берём её по смещению за прошлый кадр физики
-            Vector3 velocity = body.isKinematic ? (body.position - entry.lastPosition) / Time.fixedDeltaTime : body.linearVelocity;
+            Vector3 velocity = body.isKinematic ? Vector3.zero : body.linearVelocity;
             float speed = velocity.magnitude;
             if (!body.isKinematic && speed > splashMinSpeed) body.linearVelocity *= entrySpeedKeep;
             Vector3 point = new Vector3(body.position.x, Surface, body.position.z);
@@ -152,6 +147,7 @@ namespace RacingProject.Props
 
         private void FixedUpdate()
         {
+            if (inside.Count == 0) return;
             float dt = Time.fixedDeltaTime;
             float surface = Surface;
             foreach (KeyValuePair<Rigidbody, Entry> pair in inside)
@@ -165,7 +161,6 @@ namespace RacingProject.Props
                 }
                 float depth = surface - body.worldCenterOfMass.y;
                 entry.underwater = depth > SubmergedDepth ? entry.underwater + dt : 0f;
-                entry.lastPosition = body.position;
                 if (body.isKinematic) continue;
 
                 float submerged = Mathf.Clamp01((depth + 0.5f) / 1.5f);

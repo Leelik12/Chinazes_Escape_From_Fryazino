@@ -46,50 +46,29 @@ namespace RacingProject.Pickups
         private const int AllKits = int.MaxValue;
 
         private readonly NetworkVariable<int> activeMask = new NetworkVariable<int>(AllKits);
-        private float[] respawnAt;
+        private PickupSlots slots;
 
         public override void OnNetworkSpawn()
         {
-            respawnAt = new float[kits.Length];
+            slots = new PickupSlots(kits, () => Repair(healAmount), PickedUpRpc);
             if (IsServer)
                 activeMask.Value = AllKits;
-            activeMask.OnValueChanged += OnMaskChanged;
-            ApplyMask(activeMask.Value);
+            activeMask.OnValueChanged += slots.OnMaskChanged;
+            slots.Show(activeMask.Value);
         }
 
         public override void OnNetworkDespawn()
         {
-            activeMask.OnValueChanged -= OnMaskChanged;
+            activeMask.OnValueChanged -= slots.OnMaskChanged;
         }
 
         private void Update()
         {
             if (!IsServer || !IsSpawned || carHealth == null) return;
 
-            int mask = activeMask.Value;
             Vector3 carPosition = carHealth.transform.position;
-            for (int i = 0; i < kits.Length; i++)
-            {
-                bool active = (mask & (1 << i)) != 0;
-                if (!active)
-                {
-                    if (Time.time >= respawnAt[i])
-                        mask |= 1 << i;
-                    continue;
-                }
-
-                // Целой машине ремкомплект не нужен — он остаётся на дороге
-                if ((kits[i].transform.position - carPosition).sqrMagnitude <= pickupRadius * pickupRadius
-                    && Repair(healAmount))
-                {
-                    mask &= ~(1 << i);
-                    respawnAt[i] = Time.time + respawnTime;
-                    PickedUpRpc();
-                }
-            }
-
-            if (mask != activeMask.Value)
-                activeMask.Value = mask;
+            int mask = slots.Tick(activeMask.Value, carPosition, pickupRadius, respawnTime);
+            if (mask != activeMask.Value) activeMask.Value = mask;
 
             UpdateDrops(carPosition);
         }
@@ -122,14 +101,7 @@ namespace RacingProject.Pickups
         {
             if (!IsServer || !IsSpawned || kits.Length == 0) return;
             // Земля под точкой: корпус гибнущего врага ещё на месте, его пропускаем
-            int count = Physics.RaycastNonAlloc(position + Vector3.up * 4f, Vector3.down, groundHits, 30f, groundMask, QueryTriggerInteraction.Ignore);
-            float nearest = float.MaxValue;
-            for (int i = 0; i < count; i++)
-            {
-                if (groundHits[i].distance >= nearest || groundHits[i].collider.GetComponentInParent<Enemy.EnemyHealth>() != null) continue;
-                nearest = groundHits[i].distance;
-                position = groundHits[i].point;
-            }
+            position = PickupGround.Below(position, groundHits, groundMask);
             position += Vector3.up * dropHeight;
             int id = ++dropCounter;
             serverDrops[id] = new ServerDrop { position = position, expireAt = Time.time + dropLifetime };
@@ -187,18 +159,5 @@ namespace RacingProject.Pickups
             PickedUp?.Invoke();
         }
 
-        private void OnMaskChanged(int previous, int current)
-        {
-            ApplyMask(current);
-        }
-
-        private void ApplyMask(int mask)
-        {
-            for (int i = 0; i < kits.Length; i++)
-            {
-                if (kits[i] != null)
-                    kits[i].SetActive((mask & (1 << i)) != 0);
-            }
-        }
     }
 }

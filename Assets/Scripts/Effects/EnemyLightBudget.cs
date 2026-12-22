@@ -17,7 +17,6 @@ namespace RacingProject.Effects
 
         private class Entry
         {
-            public EnemyCarController car;
             public Light[] spots;
             public LightShadows[] shadows;
             public float sqrDistance;
@@ -26,6 +25,7 @@ namespace RacingProject.Effects
         private static EnemyLightBudget instance;
         private readonly Dictionary<EnemyCarController, Entry> entries = new Dictionary<EnemyCarController, Entry>();
         private readonly List<Entry> sorted = new List<Entry>();
+        private readonly List<EnemyCarController> dead = new List<EnemyCarController>();
         private float nextUpdate;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -44,8 +44,11 @@ namespace RacingProject.Effects
 
             Vector3 eye = ActiveListener.Position;
             sorted.Clear();
-            foreach (EnemyCarController car in FindObjectsByType<EnemyCarController>(FindObjectsSortMode.None))
+            var cars = EnemyCarController.Instances;
+            for (int i = 0; i < cars.Count; i++)
             {
+                var car = cars[i];
+                if (!car || !car.gameObject.activeInHierarchy) continue;
                 if (!entries.TryGetValue(car, out Entry entry))
                 {
                     entry = CreateEntry(car);
@@ -60,16 +63,19 @@ namespace RacingProject.Effects
                 Entry entry = sorted[i];
                 for (int s = 0; s < entry.spots.Length; s++)
                 {
-                    if (entry.spots[s] == null) continue;
-                    entry.spots[s].enabled = i < LitCars;
-                    entry.spots[s].shadows = i < ShadowedCars ? entry.shadows[s] : LightShadows.None;
+                    Light spot = entry.spots[s];
+                    if (!spot) continue;
+                    bool lit = i < LitCars;
+                    LightShadows shadows = i < ShadowedCars ? entry.shadows[s] : LightShadows.None;
+                    if (spot.enabled != lit) spot.enabled = lit;
+                    if (spot.shadows != shadows) spot.shadows = shadows;
                 }
             }
 
             // Уничтоженные машины
             if (entries.Count > sorted.Count)
             {
-                var dead = new List<EnemyCarController>();
+                dead.Clear();
                 foreach (EnemyCarController car in entries.Keys)
                     if (car == null) dead.Add(car);
                 foreach (EnemyCarController car in dead)
@@ -82,7 +88,7 @@ namespace RacingProject.Effects
             var spots = new List<Light>();
             foreach (Light light in car.GetComponentsInChildren<Light>(true))
                 if (light.type == LightType.Spot) spots.Add(light);
-            var entry = new Entry { car = car, spots = spots.ToArray(), shadows = new LightShadows[spots.Count] };
+            var entry = new Entry { spots = spots.ToArray(), shadows = new LightShadows[spots.Count] };
             for (int i = 0; i < spots.Count; i++)
             {
                 entry.shadows[i] = spots[i].shadows;

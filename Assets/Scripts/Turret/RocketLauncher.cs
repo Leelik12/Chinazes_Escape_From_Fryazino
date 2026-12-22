@@ -5,6 +5,7 @@ using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using RacingProject.Enemy;
+using RacingProject.Desktop;
 using RacingProject.Management;
 using RacingProject.Network;
 using RacingProject.Props;
@@ -111,7 +112,7 @@ namespace RacingProject.Turret
 
         private void HandleInput()
         {
-            bool desktop = !ViewModeService.IsVR && gun != null && gun.DesktopAim != null && gun.DesktopAim.isActiveAndEnabled;
+            bool desktop = gun != null && DesktopGunnerAim.IsActive(gun.DesktopAim);
             bool pressed;
             if (desktop)
                 pressed = Mouse.current != null && Mouse.current.rightButton.isPressed;

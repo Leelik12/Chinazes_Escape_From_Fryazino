@@ -44,7 +44,7 @@ namespace RacingProject.Car
             Vector3 carry = source.SideContactCarrier;
             for (int i = 0; i < amount; ++i)
             {
-                float a = Unit(), b = Unit(), c = Unit();
+                float a = WakeBrush.NextUnit(ref rng), b = WakeBrush.NextUnit(ref rng), c = WakeBrush.NextUnit(ref rng);
                 Vector3 origin = Vector3.Lerp(from, point, (i + 1f) / (amount + 1f));
                 // Hot metal peels along the seam, with only a small outward fan and gravity on the tail.
                 Vector3 velocity = carry * 0.48f + tangent * Mathf.Lerp(3.2f, 10.4f, a) +
@@ -72,13 +72,6 @@ namespace RacingProject.Car
         }
 
         private uint rng = 0xbe3c1f75u;
-        private float Unit()
-        {
-            rng ^= rng << 13;
-            rng ^= rng >> 17;
-            rng ^= rng << 5;
-            return (rng >> 8) * (1f / 16777216f);
-        }
 
         private bool unavailable;
         private bool Create()

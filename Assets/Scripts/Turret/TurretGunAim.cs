@@ -1,6 +1,5 @@
 ﻿using UnityEngine;
 using RacingProject.Desktop;
-using RacingProject.Management;
 using RacingProject.Network;
 
 namespace RacingProject.Turret
@@ -52,8 +51,7 @@ namespace RacingProject.Turret
         {
             if (!LocalPlayerRole.Controls(PlayerRole.Gunner)) return;
 
-            Vector3 direction;
-            if (!TryGetAimDirection(out direction)) return;
+            if (!TryGetAimDirection(out Vector3 direction)) return;
 
             // Направление в осях кольца люка: оно повёрнуто вместе с машиной
             Vector3 local = transform.parent.InverseTransformDirection(direction);
@@ -79,8 +77,7 @@ namespace RacingProject.Turret
 
         private bool TryGetAimDirection(out Vector3 direction)
         {
-            bool useDesktopAim = !ViewModeService.IsVR && desktopAim != null && desktopAim.isActiveAndEnabled;
-            if (useDesktopAim)
+            if (DesktopGunnerAim.IsActive(desktopAim))
             {
                 // Из центра кольца: так угол не зависит от текущего положения пулемёта на кольце
                 direction = desktopAim.AimPoint - transform.parent.position;

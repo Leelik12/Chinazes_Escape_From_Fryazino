@@ -23,8 +23,7 @@ namespace RacingProject.PlayerBody
         private void Awake()
         {
             animator = GetComponent<Animator>();
-            basePosition = transform.localPosition;
-            baseRotation = transform.localRotation;
+            transform.GetLocalPositionAndRotation(out basePosition, out baseRotation);
             hips = basePosition;
             // Тело вращается вокруг вертикали через центр кольца люка, на котором ходит пулемёт
             pivot = gun != null ? transform.parent.InverseTransformPoint(gun.parent.position) : basePosition;
@@ -38,8 +37,7 @@ namespace RacingProject.PlayerBody
             Quaternion tilt = Quaternion.Euler(lean, 0f, 0f);
             Quaternion turn = Quaternion.Euler(0f, Mathf.DeltaAngle(0f, gun.localEulerAngles.y), 0f);
             Vector3 position = hips + tilt * (basePosition - hips);
-            transform.localPosition = pivot + turn * (position - pivot);
-            transform.localRotation = turn * tilt * baseRotation;
+            transform.SetLocalPositionAndRotation(pivot + turn * (position - pivot), turn * tilt * baseRotation);
         }
 
         // Таз до первого кадра анимации стоит в позе импорта модели, поэтому точку наклона берём

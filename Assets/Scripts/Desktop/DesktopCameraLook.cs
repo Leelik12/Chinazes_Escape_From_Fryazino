@@ -52,16 +52,8 @@ namespace RacingProject.Desktop
             Mouse mouse = Mouse.current;
             if (mouse == null) return;
 
-            if (requireRightButton)
-            {
-                if (!mouse.rightButton.isPressed) return;
-            }
-            else if (!UpdateCursorLock(mouse))
-            {
-                return;
-            }
-
-            ApplyLookDelta(mouse.delta.ReadValue() * sensitivity);
+            bool canLook = requireRightButton ? mouse.rightButton.isPressed : UpdateCursorLock(mouse);
+            if (canLook) ApplyLookDelta(mouse.delta.ReadValue() * sensitivity);
         }
 
         private void ApplyLookDelta(Vector2 delta)
@@ -75,7 +67,7 @@ namespace RacingProject.Desktop
 
         // Курсор освобождает меню паузы (Esc) или переключение окна, клик снова захватывает.
         // Возвращает true, если курсор захвачен и мышь управляет камерой
-        private static bool UpdateCursorLock(Mouse mouse)
+        internal static bool UpdateCursorLock(Mouse mouse)
         {
             // Esc обрабатывает меню паузы: оно и освобождает курсор
             if (PauseMenu.BlocksInput) return false;
@@ -85,7 +77,7 @@ namespace RacingProject.Desktop
             return Cursor.lockState == CursorLockMode.Locked;
         }
 
-        private static void SetCursorLocked(bool locked)
+        internal static void SetCursorLocked(bool locked)
         {
             Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !locked;

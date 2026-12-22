@@ -72,8 +72,8 @@ namespace RacingProject.Management
         public static List<Card> Roll(System.Random random)
         {
             var pool = new List<Card>();
-            foreach (Card card in Enum.GetValues(typeof(Card)))
-                if (CanUpgrade(card)) pool.Add(card);
+            for (int i = 0; i < Levels.Length; i++)
+                if (Levels[i] < MaxLevel) pool.Add((Card)i);
             var offer = new List<Card>();
             while (offer.Count < 3 && pool.Count > 0)
             {

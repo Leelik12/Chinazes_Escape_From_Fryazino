@@ -293,7 +293,7 @@ namespace RacingProject.Effects
             var listener=ActiveListener.Current;
             if(listener==null) {meshRenderer.enabled=false;return;}
             Vector3 eye=listener.transform.position;
-            Transform batch=meshRenderer.transform;
+            Matrix4x4 toLocal=meshRenderer.transform.worldToLocalMatrix;
             int used=0;
             for(int i=0;i<Capacity;i++)
             {
@@ -326,10 +326,10 @@ namespace RacingProject.Effects
                 }
                 else c.a=(1f-age)*.84f;
                 int a=used*4;
-                vertices[a]=batch.InverseTransformPoint(f.P-u-v);
-                vertices[a+1]=batch.InverseTransformPoint(f.P+u-v);
-                vertices[a+2]=batch.InverseTransformPoint(f.P-u+v);
-                vertices[a+3]=batch.InverseTransformPoint(f.P+u+v);
+                vertices[a]=toLocal.MultiplyPoint3x4(f.P-u-v);
+                vertices[a+1]=toLocal.MultiplyPoint3x4(f.P+u-v);
+                vertices[a+2]=toLocal.MultiplyPoint3x4(f.P-u+v);
+                vertices[a+3]=toLocal.MultiplyPoint3x4(f.P+u+v);
                 colors[a]=colors[a+1]=colors[a+2]=colors[a+3]=c;
                 modes[a]=modes[a+1]=modes[a+2]=modes[a+3]=f.Leaf?Vector2.zero:Vector2.right;
                 used++;

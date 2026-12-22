@@ -64,21 +64,21 @@ namespace RacingProject.Effects
             }
             mesh.uv=uv;mesh.triangles=tris;mesh.colors32=colors;
             go.GetComponent<MeshFilter>().sharedMesh=mesh;
-            surface=go.GetComponent<MeshRenderer>(); surface.sharedMaterial=ink; Cheap(surface); surface.enabled=false;
+            surface=go.GetComponent<MeshRenderer>(); surface.sharedMaterial=ink; CityStreetResponse.NoExtraPasses(surface); surface.enabled=false;
             for(int i=0;i<2;i++)
             {
                 var g=new GameObject(i==0?"Sheet lightning: spine":"Sheet lightning: fork");
                 g.transform.SetParent(transform,false);
                 var l=g.AddComponent<LineRenderer>(); l.useWorldSpace=true;l.sharedMaterial=filament;
                 l.numCornerVertices=1;l.numCapVertices=0;l.alignment=LineAlignment.View;
-                l.textureMode=LineTextureMode.Stretch;l.enabled=false;Cheap(l);fork[i]=l;
+                l.textureMode=LineTextureMode.Stretch;l.enabled=false;CityStreetResponse.NoExtraPasses(l);fork[i]=l;
             }
             for (int i=0;i<wire.Length;i++)
             {
                 var g=new GameObject("Downed wire corona "+i);
                 g.transform.SetParent(transform,false);
                 var l=g.AddComponent<LineRenderer>(); l.useWorldSpace=true;l.sharedMaterial=filament;l.alignment=LineAlignment.View;
-                l.textureMode=LineTextureMode.Stretch;l.numCornerVertices=0;l.positionCount=sparkPath.Length;l.enabled=false;Cheap(l);wire[i]=l;
+                l.textureMode=LineTextureMode.Stretch;l.numCornerVertices=0;l.positionCount=sparkPath.Length;l.enabled=false;CityStreetResponse.NoExtraPasses(l);wire[i]=l;
             }
             live=this;ready=true;
         }
@@ -88,13 +88,6 @@ namespace RacingProject.Effects
             var m=new Material(s){name="Weather ink "+mode,hideFlags=HideFlags.DontSave};
             m.SetFloat(Mode,mode);return m;
         }
-        static void Cheap(Renderer r)
-        {
-            r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;
-            r.lightProbeUsage=LightProbeUsage.Off;r.reflectionProbeUsage=ReflectionProbeUsage.Off;
-            r.motionVectorGenerationMode=MotionVectorGenerationMode.ForceNoMotion;
-        }
-
         public void Strike(Vector3 eye)
         {
             if(!ready||FogZones.Underwater||BunkerAmbience.OwnsAmbient)return;
@@ -188,25 +181,35 @@ namespace RacingProject.Effects
                     age=0,life=.29f+Next()*.24f,radius=.1f+Next()*.17f,tint=tint};
                 cursor=(cursor+1)%Capacity;
             }
-            var tx=surface.transform; Vector3 b=tx.InverseTransformPoint(eyePos); var bounds=new Bounds(b,Vector3.one);
-            bool live=false;
+            Matrix4x4 toLocal=surface.transform.worldToLocalMatrix;
+            var bounds=new Bounds(toLocal.MultiplyPoint3x4(eyePos),Vector3.one);
+            float sheet=WeatherController.StormSheet;
+            int used=0;
             for(int i=0;i<contacts.Length;i++)
             {
-                ref var c=ref contacts[i];int k=i*4;
-                if(c.age>=c.life) {colors[k]=colors[k+1]=colors[k+2]=colors[k+3]=new Color32(0,0,0,0);continue;}
+                ref var c=ref contacts[i];
+                if(c.age>=c.life) continue;
+                int k=used++*4;
                 c.age+=dt;float t=Mathf.Clamp01(c.age/c.life);
                 float r=c.radius*(.22f+.78f*(1-(1-t)*(1-t)));
-                Vector3 p=tx.InverseTransformPoint(c.p);
-                Vector3 x=tx.InverseTransformVector(c.tangent*r), z=tx.InverseTransformVector(c.bitangent*r);
+                Vector3 p=toLocal.MultiplyPoint3x4(c.p);
+                Vector3 x=toLocal.MultiplyVector(c.tangent*r), z=toLocal.MultiplyVector(c.bitangent*r);
                 vertices[k]=p-x-z;vertices[k+1]=p+x-z;vertices[k+2]=p-x+z;vertices[k+3]=p+x+z;
-                float sheet=WeatherController.StormSheet;
                 var col=Color.Lerp(c.tint,new Color(.67f,.79f,.95f),sheet*.27f);
                 col.a=Mathf.Min(t*10,1-t)*(vr?.40f:.64f)*(1f+sheet*(vr?.05f:.14f));
                 colors[k]=colors[k+1]=colors[k+2]=colors[k+3]=col;
-                bounds.Encapsulate(vertices[k]);bounds.Encapsulate(vertices[k+3]);live=true;
+                bounds.Encapsulate(vertices[k]);bounds.Encapsulate(vertices[k+1]);
+                bounds.Encapsulate(vertices[k+2]);bounds.Encapsulate(vertices[k+3]);
             }
-            surface.enabled=live;
-            if(live){mesh.vertices=vertices;mesh.colors32=colors;bounds.Expand(1);mesh.bounds=bounds;}
+            surface.enabled=used>0;
+            if(used==0)return;
+            // Keep the fixed UV/index buffers. Only live quads go to the renderer.
+            mesh.SetVertices(vertices,0,vertices.Length,MeshUpdateFlags.DontRecalculateBounds);
+            mesh.SetColors(colors);
+            bounds.Expand(1f);
+            var draw=new SubMeshDescriptor(0,used*6) { bounds=bounds, firstVertex=0, vertexCount=used*4 };
+            mesh.SetSubMesh(0,draw,MeshUpdateFlags.DontRecalculateBounds);
+            mesh.bounds=bounds;
         }
 
         void OnDisable()

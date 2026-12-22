@@ -70,8 +70,9 @@ namespace RacingProject.Management
 
         private void Step(int direction)
         {
+            if (!interactable || options.Length == 0) return;
             int target = Mathf.Clamp(Index + direction, 0, options.Length - 1);
-            if (!interactable || target == Index) return;
+            if (target == Index) return;
             Index = target;
             Refresh();
             ValueChanged?.Invoke(Index);

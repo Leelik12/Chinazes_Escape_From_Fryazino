@@ -48,7 +48,7 @@ namespace RacingProject.Hud
         private void OnGUI()
         {
             if (LocalPlayerRole.Current == PlayerRole.Gunner || DeathReplay.Active) return;
-            panel.Draw(BuildText());
+            panel.Draw(HudPanel.DebugVisible && panel.Expanded ? BuildText() : null);
         }
 
         private static string BuildText()

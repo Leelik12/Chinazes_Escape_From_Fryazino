@@ -612,14 +612,14 @@ namespace RacingProject.Car
                     while (steamCredit >= 1f)
                     {
                         steamCredit--;
-                        float q=Unit(), v=Unit();
+                        float q=WakeBrush.NextUnit(ref fxRng), v=WakeBrush.NextUnit(ref fxRng);
                         Vector3 wind = flatFlow * Mathf.Lerp(.94f,.74f,travel);
                         Vector3 lift = Vector3.up * Mathf.Lerp(1.45f + q*1.35f,.19f + q*.32f,travel);
                         Vector3 spread = transform.right * (v-.5f) * (1f + .56f*travel);
                         WakeBrush.Emit(steam,steam.transform.position+transform.right*(v-.5f)*.24f,wind+lift+spread,
                             Mathf.Lerp(.28f,.49f,q), Mathf.Lerp(.57f,1.14f,v),
                             new Color(.77f,.87f,.9f,Mathf.Lerp(.49f,.31f,travel)*Mathf.Lerp(.75f,1f,amount)),
-                            Unit()*360f);
+                            WakeBrush.NextUnit(ref fxRng)*360f);
                     }
                 }
                 else
@@ -635,12 +635,6 @@ namespace RacingProject.Car
                 if (steamHiss.volume > .001f && !steamHiss.isPlaying) steamHiss.Play();
                 else if (steamHiss.volume <= .001f && steamHiss.isPlaying) steamHiss.Stop();
             }
-        }
-
-        private float Unit()
-        {
-            fxRng ^= fxRng << 13; fxRng ^= fxRng >> 17; fxRng ^= fxRng << 5;
-            return (fxRng >> 8) * (1f / 16777216f);
         }
 
         // Диск спущенного колеса на ходу высекает искры и скрежещет
@@ -741,16 +735,16 @@ namespace RacingProject.Car
                 if (touching && Time.time >= rimNextSpark[i])
                 {
                     // A handful at the actual contact, separated by a dark interval rather than a stream.
-                    rimNextSpark[i] = Time.time + Mathf.Lerp(.61f,.31f,amount) + Unit()*.13f;
+                    rimNextSpark[i] = Time.time + Mathf.Lerp(.61f,.31f,amount) + WakeBrush.NextUnit(ref fxRng)*.13f;
                     Vector3 skid = Vector3.ProjectOnPlane(velocity,hit.normal).normalized;
                     if (skid.sqrMagnitude < .1f) skid = transform.forward;
                     int count = Mathf.RoundToInt(Mathf.Lerp(3f,rimTouched[i] ? 6f : 9f,amount));
                     for (int j = 0; j < count; ++j)
                     {
-                        float a = Unit(), b = Unit();
+                        float a = WakeBrush.NextUnit(ref fxRng), b = WakeBrush.NextUnit(ref fxRng);
                         WakeBrush.Emit(rimSparks[i],hit.point + hit.normal*(.022f + b*.038f),
                             velocity*.23f - skid*(2.5f+a*5.2f) + hit.normal*(1f+2.7f*b)
-                            + transform.right*(Unit()-.5f)*1.6f,.016f+b*.030f,.075f+a*.116f,
+                            + transform.right*(WakeBrush.NextUnit(ref fxRng)-.5f)*1.6f,.016f+b*.030f,.075f+a*.116f,
                             Color.Lerp(new Color(.96f,.39f,.08f,.85f),new Color(1f,.88f,.58f,.92f),b), a*360f);
                     }
                 }

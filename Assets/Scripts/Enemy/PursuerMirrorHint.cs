@@ -110,8 +110,10 @@ namespace RacingProject.Enemy
                 Vector3 ray=tail.position-p;
                 float distance=ray.magnitude;
                 if(distance<3.2f||distance>110f||Vector3.Dot(ray,transform.forward)>-1.6f) continue;
-                if(Vector3.Dot(ray/distance,view)<.62f||Vector3.Dot(-ray/distance,tail.forward)<.38f) continue;
-                float rank=distance+(1f-Vector3.Dot(ray/distance,view))*43f;
+                Vector3 direction=ray/distance;
+                float alignment=Vector3.Dot(direction,view);
+                if(alignment<.62f||Vector3.Dot(-direction,tail.forward)<.38f) continue;
+                float rank=distance+(1f-alignment)*43f;
                 if(rank<best){second=first;next=best;first=hint;best=rank;}
                 else if(rank<next){second=hint;next=rank;}
             }

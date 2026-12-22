@@ -157,10 +157,12 @@ namespace RacingProject.Hud
         private float OffsetBefore()
         {
             float offset = 0f;
-            foreach (HudPanel panel in Active)
+            int self = Active.IndexOf(this);
+            for (int i = 0; i < Active.Count; i++)
             {
+                HudPanel panel = Active[i];
                 if (panel == this || panel.corner != corner || panel.height <= 0f) continue;
-                if (panel.order < order || (panel.order == order && Active.IndexOf(panel) < Active.IndexOf(this)))
+                if (panel.order < order || (panel.order == order && i < self))
                     offset += panel.height + Spacing;
             }
             return offset;

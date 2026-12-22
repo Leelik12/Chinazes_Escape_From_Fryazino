@@ -165,9 +165,13 @@ namespace RacingProject.Hud
                     if (crewCar != null) crewCar.DamageFrom += OnIncoming;
                 }
                 enemies.Clear();
-                foreach (EnemyCarController enemy in FindObjectsByType<EnemyCarController>(FindObjectsSortMode.None))
-                    if (enemy.TryGetComponent(out EnemyHealth health))
+                var cars = EnemyCarController.Instances;
+                for (int i = 0; i < cars.Count; i++)
+                {
+                    var enemy = cars[i];
+                    if (enemy != null && enemy.gameObject.activeInHierarchy && enemy.TryGetComponent(out EnemyHealth health))
                         enemies.Add(new Threat { Driver = enemy, Health = health });
+                }
             }
 
             if (crewCar == null || crewCar.IsDead)

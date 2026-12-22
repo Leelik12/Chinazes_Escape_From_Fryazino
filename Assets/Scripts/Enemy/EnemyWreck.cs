@@ -115,7 +115,7 @@ namespace RacingProject.Enemy
 
             wreck.CopyFireAndSmoke(source);
             if (random.NextDouble() < settings.driverBailChance)
-                BailDriver(source, velocity, side);
+                BailDriver(source, velocity);
 
             live.Add(wreck);
             if (live.Count > MaxWrecks)
@@ -349,7 +349,7 @@ namespace RacingProject.Enemy
         }
 
         // Водитель вываливается через левую дверь тряпичной куклой: копия его скелета в текущей позе
-        private static void BailDriver(GameObject source, Vector3 velocity, float side)
+        private static void BailDriver(GameObject source, Vector3 velocity)
         {
             EnemyCrewDriver driver = source.GetComponentInChildren<EnemyCrewDriver>();
             if (driver == null || !driver.gameObject.activeInHierarchy) return;
@@ -384,17 +384,16 @@ namespace RacingProject.Enemy
             Destroy(doll, RagdollLifetime);
         }
 
-        private static Transform Bone(Transform root, string name)
-        {
-            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
-                if (t.name == "mixamorig:" + name) return t;
-            return null;
-        }
+        private static Transform Bone(Dictionary<string, Transform> bones, string name) =>
+            bones.TryGetValue("mixamorig:" + name, out Transform bone) ? bone : null;
 
         // Рэгдолл по костям Mixamo: таз и грудь — коробки, конечности — капсулы до следующей кости, голова — шар
         private static bool BuildRagdoll(Transform root)
         {
-            Transform hips = Bone(root, "Hips"), chest = Bone(root, "Spine2"), head = Bone(root, "Head");
+            var bones = new Dictionary<string, Transform>();
+            foreach (Transform bone in root.GetComponentsInChildren<Transform>(true))
+                bones.TryAdd(bone.name, bone); // Preserve the first match in hierarchy order.
+            Transform hips = Bone(bones, "Hips"), chest = Bone(bones, "Spine2"), head = Bone(bones, "Head");
             if (hips == null || chest == null || head == null) return false;
 
             Rigidbody hipsBody = AddBody(hips, 14f);
@@ -402,27 +401,27 @@ namespace RacingProject.Enemy
             Rigidbody chestBody = AddBody(chest, 18f);
             AddBox(chest, head.position, 0.19f);
             Joint(chest, hipsBody, -20f, 25f, 20f);
-            Rigidbody headBody = AddBody(head, 5f);
+            AddBody(head, 5f);
             var sphere = head.gameObject.AddComponent<SphereCollider>();
             sphere.radius = 0.11f / head.lossyScale.x;
             sphere.center = head.InverseTransformPoint(head.position + head.up * 0.09f);
             Joint(head, chestBody, -30f, 30f, 35f);
 
-            Limb(root, "LeftArm", "LeftForeArm", chestBody, 3f, 0.055f, 70f);
-            Limb(root, "LeftForeArm", "LeftHand", null, 2f, 0.045f, 10f);
-            Limb(root, "RightArm", "RightForeArm", chestBody, 3f, 0.055f, 70f);
-            Limb(root, "RightForeArm", "RightHand", null, 2f, 0.045f, 10f);
-            Limb(root, "LeftUpLeg", "LeftLeg", hipsBody, 8f, 0.08f, 50f);
-            Limb(root, "LeftLeg", "LeftFoot", null, 5f, 0.06f, 10f);
-            Limb(root, "RightUpLeg", "RightLeg", hipsBody, 8f, 0.08f, 50f);
-            Limb(root, "RightLeg", "RightFoot", null, 5f, 0.06f, 10f);
+            Limb(bones, "LeftArm", "LeftForeArm", chestBody, 3f, 0.055f, 70f);
+            Limb(bones, "LeftForeArm", "LeftHand", null, 2f, 0.045f, 10f);
+            Limb(bones, "RightArm", "RightForeArm", chestBody, 3f, 0.055f, 70f);
+            Limb(bones, "RightForeArm", "RightHand", null, 2f, 0.045f, 10f);
+            Limb(bones, "LeftUpLeg", "LeftLeg", hipsBody, 8f, 0.08f, 50f);
+            Limb(bones, "LeftLeg", "LeftFoot", null, 5f, 0.06f, 10f);
+            Limb(bones, "RightUpLeg", "RightLeg", hipsBody, 8f, 0.08f, 50f);
+            Limb(bones, "RightLeg", "RightFoot", null, 5f, 0.06f, 10f);
             return true;
         }
 
         // Капсула от кости до следующей; parent == null — крепится к телу родительской кости
-        private static void Limb(Transform root, string boneName, string endName, Rigidbody parent, float mass, float radius, float swing)
+        private static void Limb(Dictionary<string, Transform> bones, string boneName, string endName, Rigidbody parent, float mass, float radius, float swing)
         {
-            Transform bone = Bone(root, boneName), end = Bone(root, endName);
+            Transform bone = Bone(bones, boneName), end = Bone(bones, endName);
             if (bone == null || end == null) return;
             if (parent == null)
             {
