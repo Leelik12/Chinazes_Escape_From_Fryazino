@@ -70,11 +70,11 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MetallicGlossMap:
-        m_Texture: {fileID: 2800000, guid: 99a90c242ccf76646b82a92bc5dcf42a, type: 3}
+        m_Texture: {fileID: 2800000, guid: 5b09afef601007d458a635e34666ff56, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _OcclusionMap:
-        m_Texture: {fileID: 2800000, guid: 531a5ae0e1d4be0408d5333247a3cbcb, type: 3}
+        m_Texture: {fileID: 2800000, guid: 99b7d5e526c5e004b84597056c345508, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _ParallaxMap:

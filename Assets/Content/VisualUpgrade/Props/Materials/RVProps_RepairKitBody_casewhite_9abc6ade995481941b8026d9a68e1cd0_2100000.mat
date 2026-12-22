@@ -47,7 +47,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
-        m_Texture: {fileID: 2800000, guid: 15c975bc5b326444ba4b1ad2bcf49205, type: 3}
+        m_Texture: {fileID: 2800000, guid: e8cbcb5c49406004988be4fe1f405e19, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _DetailAlbedoMap:
@@ -75,7 +75,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _OcclusionMap:
-        m_Texture: {fileID: 2800000, guid: 2227ed6d6a001ab4ea46bd72ebe69b9b, type: 3}
+        m_Texture: {fileID: 2800000, guid: 3f903843ed22e484da845667edbbf2da, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _ParallaxMap:

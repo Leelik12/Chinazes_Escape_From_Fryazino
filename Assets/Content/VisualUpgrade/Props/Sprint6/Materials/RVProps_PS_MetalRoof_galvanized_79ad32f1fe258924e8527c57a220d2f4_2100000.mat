@@ -42,11 +42,11 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: 1d4bfa875de05c047908c7ed141584ce, type: 3}
+        m_Texture: {fileID: 2800000, guid: cc6b08d9856c3b94da21c9c0797576fc, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
-        m_Texture: {fileID: 2800000, guid: 525d3aa9c3cf7d448ae6dd2151d35f0c, type: 3}
+        m_Texture: {fileID: 2800000, guid: 4f513d38d664fc44fbf91dace496b5a3, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _DetailAlbedoMap:
@@ -66,15 +66,15 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MainTex:
-        m_Texture: {fileID: 2800000, guid: 1d4bfa875de05c047908c7ed141584ce, type: 3}
+        m_Texture: {fileID: 2800000, guid: cc6b08d9856c3b94da21c9c0797576fc, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MetallicGlossMap:
-        m_Texture: {fileID: 2800000, guid: 04db7992d9e7d454cbe154ac99d1a888, type: 3}
+        m_Texture: {fileID: 2800000, guid: 4441792d09ae6a24493fdff01e75ae25, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _OcclusionMap:
-        m_Texture: {fileID: 2800000, guid: 19e43c1262c9ddf4ab4080fac7260726, type: 3}
+        m_Texture: {fileID: 2800000, guid: 3ce9b6345692e824eba6a0e49d86c8a6, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _ParallaxMap:
