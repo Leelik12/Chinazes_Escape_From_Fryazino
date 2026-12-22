@@ -195,7 +195,7 @@ var terrainCorner = origin - new Vector3(TerrainSize / 2f, 0f, TerrainSize / 2f)
     td.SetHeights(0, 0, hs);
 }
 // Слои — из террейна города: 0 — трава, 1 и 2 — земля и гравий (обочины, склоны, стрельбище)
-td.terrainLayers = cityTerrain.terrainData.terrainLayers;
+var cityLayers = cityTerrain.terrainData.terrainLayers; td.terrainLayers = new[] { cityLayers[0], cityLayers[1], cityLayers[2] };
 {
     int res = td.alphamapResolution; var a = new float[res, res, 3];
     for (int iz = 0; iz < res; iz++) for (int ix = 0; ix < res; ix++) {

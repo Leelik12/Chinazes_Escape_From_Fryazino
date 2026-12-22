@@ -1,7 +1,7 @@
 {
     "name": "RacingProject.Editor",
     "rootNamespace": "",
-    "references": ["RacingProject", "Unity.Netcode.Runtime"],
+    "references": ["RacingProject", "Unity.Netcode.Runtime", "Unity.AI.Navigation"],
     "includePlatforms": [
         "Editor"
     ],
