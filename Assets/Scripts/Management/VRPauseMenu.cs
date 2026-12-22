@@ -130,7 +130,7 @@ namespace RacingProject.Management
             panel.rectTransform.sizeDelta = new Vector2(1.4f, 0.6f);
             panel.fontSize = 0.7f;
             panel.alignment = TextAlignmentOptions.Center;
-            panel.enableWordWrapping = true;
+            panel.textWrappingMode = TextWrappingModes.Normal;
             panel.color = Color.white;
             panel.outlineWidth = 0.2f;
             panel.outlineColor = Color.black;

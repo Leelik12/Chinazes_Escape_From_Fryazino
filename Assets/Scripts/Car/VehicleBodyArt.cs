@@ -76,7 +76,7 @@ namespace RacingProject.Car
             condense=WakeBrush.NewManual(transform,"Exhaust envelope",WakeBrush.Volume,2,75,-.025f,false);
             shimmer=WakeBrush.NewManual(transform,"Boost ignition tongues",WakeBrush.Hot,1,32,-.06f,true);
             flakes=WakeBrush.NewManual(transform,"Bodycoat flakes",WakeBrush.Detail,3,68,.72f,false);
-            rng^=unchecked((uint)GetInstanceID());
+            rng^=unchecked((uint)GetEntityId().GetHashCode());
             if (damage != null) paint = new VehiclePaintWear(transform);
             ready = true;
         }

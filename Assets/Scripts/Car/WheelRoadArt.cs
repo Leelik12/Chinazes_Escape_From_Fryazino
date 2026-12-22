@@ -51,7 +51,7 @@ namespace RacingProject.Car
         internal void Bind(int wheelCount)
         {
             wheels = new Contact[wheelCount];
-            seed ^= unchecked((uint)GetInstanceID());
+            seed ^= unchecked((uint)GetEntityId().GetHashCode());
             // Use the rain/fracture anchor already fitted to the car, not a follower on either view.
             foreach (Transform t in GetComponentsInChildren<Transform>(true))
                 if (t.name == "Windshield") { glass = t; break; }

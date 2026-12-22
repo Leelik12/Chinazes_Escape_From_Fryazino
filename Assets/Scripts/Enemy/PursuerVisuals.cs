@@ -64,7 +64,7 @@ namespace RacingProject.Enemy
                 if (light.name == "LSpot Light") fx.lampLeft = light;
                 if (light.name == "RSpot Light") fx.lampRight = light;
             }
-            fx.rand = unchecked((uint)controller.GetInstanceID()) ^ 0x7b197cb1u;
+            fx.rand = unchecked((uint)controller.GetEntityId().GetHashCode()) ^ 0x7b197cb1u;
             // Cache a solid part of the actual vehicle (different pivots, sizes and rotations).
             // Project through a point inside it, not through an arbitrary height above the pivot.
             float largest = 0f;

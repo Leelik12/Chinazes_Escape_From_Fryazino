@@ -255,7 +255,7 @@ namespace RacingProject.Enemy
             if (navigatorAgent != null)
                 navigatorAgent.enabled = false;
             path = new NavMeshPath();
-            slotSide = (GetInstanceID() & 1) == 0 ? 1f : -1f;
+            slotSide = (GetEntityId().GetHashCode() & 1) == 0 ? 1f : -1f;
             swipeTimer = swipeCooldown * Random.Range(0.3f, 1f);
             // Чтобы враги одной волны не считали путь в одном кадре
             repathTimer = Random.value * repathInterval;

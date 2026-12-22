@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using RacingProject.Audio;
 using RacingProject.Enemy;
 using RacingProject.Management;
@@ -42,7 +43,7 @@ namespace RacingProject.Hud
         private float incomingTime = float.NegativeInfinity;
         private static OffscreenEnemyIndicators local;
         private CrewPursuitLatch pursuit;
-        private int pursuitScene = -1;
+        private SceneHandle pursuitScene = SceneHandle.None;
 
         // A confirmed distance break, not a visibility test. Occlusion cannot announce a release.
         internal static bool CrewChased => local != null && local.pursuit.Chasing;
@@ -86,7 +87,7 @@ namespace RacingProject.Hud
         {
             incomingTime = float.NegativeInfinity;
             nextScan = 0f;
-            pursuitScene = -1;
+            pursuitScene = SceneHandle.None;
             pursuit = default;
             enemies.Clear();
             arrows.Clear();
@@ -180,7 +181,7 @@ namespace RacingProject.Hud
                 incomingTime = float.NegativeInfinity;
                 return;
             }
-            int scene = crewCar.gameObject.scene.handle;
+            SceneHandle scene = crewCar.gameObject.scene.handle;
             if (scene != pursuitScene)
             {
                 pursuitScene = scene;

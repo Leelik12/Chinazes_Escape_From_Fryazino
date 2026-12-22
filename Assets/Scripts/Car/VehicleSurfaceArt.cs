@@ -37,7 +37,7 @@ namespace RacingProject.Car
             chips = WakeBrush.NewManual(transform, "Grass and clay flecks", WakeBrush.Detail, 3, 18, .38f, false);
             var effects = GetComponentInParent<WheelEffects>();
             axle = effects != null ? effects.transform : transform.parent;
-            seed ^= unchecked((uint)GetInstanceID());
+            seed ^= unchecked((uint)GetEntityId().GetHashCode());
         }
 
         private static void Rate(ParticleSystem p, float r)

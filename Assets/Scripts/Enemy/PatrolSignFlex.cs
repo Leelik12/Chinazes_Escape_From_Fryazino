@@ -10,7 +10,7 @@ namespace RacingProject.Enemy
     {
         private const float CellSize=9f;
         private static readonly Dictionary<Vector2Int,List<Transform>> Cells=new();
-        private static int layout=int.MinValue;
+        private static readonly List<SceneHandle> layout=new();
         private Quaternion rest;
         private float angle, rate, holdUntil;
         private Vector3 axis=Vector3.right;
@@ -20,7 +20,7 @@ namespace RacingProject.Enemy
         internal static void ResetIndex()
         {
             Cells.Clear();
-            layout=int.MinValue;
+            layout.Clear();
         }
 
         private static bool SignName(string name) =>
@@ -43,11 +43,12 @@ namespace RacingProject.Enemy
 
         private static void Cache()
         {
-            int sig=0;
-            for(int i=0;i<SceneManager.sceneCount;i++) sig=unchecked(sig*911+SceneManager.GetSceneAt(i).handle);
-            if(sig==layout) return;
+            int count=SceneManager.sceneCount;
+            bool same=count==layout.Count;
+            for(int i=0;same&&i<count;i++) same=layout[i]==SceneManager.GetSceneAt(i).handle;
+            if(same) return;
             ResetIndex();
-            layout=sig;
+            for(int i=0;i<count;i++) layout.Add(SceneManager.GetSceneAt(i).handle);
             foreach(var group in Object.FindObjectsByType<LODGroup>(FindObjectsSortMode.None))
             {
                 if(group==null||!SignRoot(group.transform)) continue;

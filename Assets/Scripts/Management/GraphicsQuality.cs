@@ -75,8 +75,8 @@ namespace RacingProject.Management
         public static event Action Changed;
 
         // Камеры, у которых постобработка была выключена изначально (карта, служебные): их не трогаем
-        private static readonly HashSet<int> noPostCameras = new HashSet<int>();
-        private static readonly HashSet<int> seenCameras = new HashSet<int>();
+        private static readonly HashSet<EntityId> noPostCameras = new HashSet<EntityId>();
+        private static readonly HashSet<EntityId> seenCameras = new HashSet<EntityId>();
         private static AssetSnapshot snapshot;
         private static List<Resolution> resolutions;
 
@@ -256,7 +256,7 @@ namespace RacingProject.Management
                 cam.allowMSAA = msaa;
                 UniversalAdditionalCameraData data = cam.GetUniversalAdditionalCameraData();
                 if (data == null) continue;
-                int id = cam.GetInstanceID();
+                EntityId id = cam.GetEntityId();
                 if (seenCameras.Add(id) && !data.renderPostProcessing)
                     noPostCameras.Add(id);
                 data.renderShadows = shadows;

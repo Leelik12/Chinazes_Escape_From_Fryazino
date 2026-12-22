@@ -73,7 +73,7 @@ namespace RacingProject.Props
         {
             box = GetComponent<BoxCollider>();
             box.isTrigger = true;
-            splashSeed ^= unchecked((uint)GetInstanceID());
+            splashSeed ^= unchecked((uint)GetEntityId().GetHashCode());
         }
 
         private void OnEnable() => volumes.Add(this);

@@ -64,7 +64,7 @@ namespace Bhaptics.SDK2
         {
             IsInitialized = false;
 
-            if (instance == null || instance.GetInstanceID() != this.GetInstanceID())
+            if (instance == null || instance != this)
             {
                 return;
             }

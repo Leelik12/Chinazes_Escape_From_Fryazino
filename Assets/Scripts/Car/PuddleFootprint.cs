@@ -23,7 +23,7 @@ namespace RacingProject.Car
             public float verticalTolerance;
         }
 
-        private static readonly Dictionary<int, SceneIndex> scenes = new();
+        private static readonly Dictionary<SceneHandle, SceneIndex> scenes = new();
         private static readonly List<GameObject> roots = new();
         private static readonly List<MeshRenderer> renderers = new();
         private static readonly string[] Water0 =

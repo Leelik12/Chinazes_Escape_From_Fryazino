@@ -121,7 +121,7 @@ namespace RacingProject.Car
             scrapeMarks = new NetworkList<Vector4>();
             bodywork = GetComponent<CarDeformation>();
             lastPosition = transform.position;
-            fxRng ^= unchecked((uint)GetInstanceID());
+            fxRng ^= unchecked((uint)GetEntityId().GetHashCode());
             rimMeshes = new MeshFilter[wheels.Length];
             rimDimensions = new Vector2[wheels.Length];
             rimNextSpark = new float[wheels.Length];
