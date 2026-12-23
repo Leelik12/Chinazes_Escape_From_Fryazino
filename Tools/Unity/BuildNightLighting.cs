@@ -180,7 +180,15 @@ foreach (var s in probeSpecs) {
     probe.importance = 1;
     probe.farClipPlane = 600f;
     string path = probeDir + "/ReflectionProbe-" + (string)s[0] + ".exr";
-    if (Lightmapping.BakeReflectionProbe(probe, path)) baked++;
+    if (Lightmapping.BakeReflectionProbe(probe, path)) {
+        AssetDatabase.ImportAsset(path);
+        var cube = AssetDatabase.LoadAssetAtPath<Cubemap>(path);
+        if (cube != null) {
+            probe.mode = UnityEngine.Rendering.ReflectionProbeMode.Custom;
+            probe.customBakedTexture = cube;
+            baked++;
+        }
+    }
 }
 log.Append("probes baked ").Append(baked).Append("; ");
 

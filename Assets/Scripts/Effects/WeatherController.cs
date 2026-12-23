@@ -23,6 +23,7 @@ namespace RacingProject.Effects
         [SerializeField, Range(0f, 1f)] private float wetSmoothness = 0.82f;
         [SerializeField, Range(0f, 1f)] private float wetDarken = 0.62f;
         [SerializeField] private WetSurfaceOverride[] wetSurfaceOverrides = new WetSurfaceOverride[0];
+        [SerializeField] private WetMaterialOverride[] wetMaterialOverrides = new WetMaterialOverride[0];
 
         [Header("Звук")]
         [SerializeField] private AudioClip rainClip;
@@ -49,6 +50,14 @@ namespace RacingProject.Effects
         {
             public Renderer renderer;
             [Min(0)] public int materialSlot;
+            [Range(0f, 1f)] public float smoothness;
+            [Range(0f, 1f)] public float normalRetention;
+        }
+
+        [System.Serializable]
+        private struct WetMaterialOverride
+        {
+            public Material material;
             [Range(0f, 1f)] public float smoothness;
             [Range(0f, 1f)] public float normalRetention;
         }
@@ -140,7 +149,16 @@ namespace RacingProject.Effects
             foreach (Material source in wetMaterials)
             {
                 if (source == null || map.ContainsKey(source)) continue;
-                map[source] = MakeWetClone(source, wetSmoothness, .55f);
+                float target = wetSmoothness;
+                float normalRetention = .55f;
+                foreach (var surface in wetMaterialOverrides)
+                {
+                    if (surface.material != source) continue;
+                    target = surface.smoothness;
+                    normalRetention = surface.normalRetention;
+                    break;
+                }
+                map[source] = MakeWetClone(source, target, normalRetention);
             }
             foreach (Renderer renderer in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
             {

@@ -338,6 +338,7 @@ namespace RacingProject.Effects
         private void Update()
         {
             float time = Time.time;
+            float nightPower = Mathf.Max(Mathf.Lerp(.08f, 1f, Mathf.SmoothStep(0f, 1f, TimeOfDay.Night)), WeatherController.Current == 2 ? .35f : WeatherController.Current == 1 ? .2f : 0f);
             Vector3 eye=ActiveListener.Position; bool vr=RacingProject.Management.ViewModeService.IsVR;
             int lightBudget=vr?10:20;
             var network = PropNetwork.Instance;
@@ -388,7 +389,7 @@ namespace RacingProject.Effects
                 light.color = lamp.color;
                 float d=(lamp.root.position-eye).magnitude;
                 float farFade=1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(vr?58f:82f,vr?86f:120f,d));
-                light.intensity = intensity * lamp.level * farFade; light.enabled=farFade>.005f;
+                light.intensity = intensity * lamp.level * farFade * nightPower; light.enabled=farFade>.005f;
             }
         }
 
@@ -409,7 +410,7 @@ namespace RacingProject.Effects
                 bool show = lamp.level > .01f;
                 if (show)
                 {
-                    Color g = lamp.color * (Mathf.Lerp(1.6f, 3.8f, TimeOfDay.Night) * lamp.level);
+                    Color g = lamp.color * (Mathf.Lerp(.25f, 4.1f, TimeOfDay.Night) * lamp.level);
                     g.a = Mathf.Clamp01(lamp.level);
                     SetLampColor(lamp.glow, ColorId, g, ref lamp.glowColor, ref lamp.wroteGlow);
                 }
@@ -422,7 +423,7 @@ namespace RacingProject.Effects
                 bool show = vis > .04f && lamp.level > .05f;
                 if (show)
                 {
-                    float humidity = WeatherController.Current == 2 ? 1.18f : WeatherController.Current == 1 ? .88f : .38f;
+                    float humidity = (WeatherController.Current == 2 ? 1.18f : WeatherController.Current == 1 ? .88f : .38f) * Mathf.Lerp(.08f, 1f, TimeOfDay.Night);
                     SetLampColor(lamp.beam, BeamColorId, lamp.color * (lamp.level * vis * humidity),
                         ref lamp.beamColor, ref lamp.wroteBeam);
                 }

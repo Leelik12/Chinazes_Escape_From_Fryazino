@@ -11,6 +11,11 @@ namespace RacingProject.Effects
     public class TimeOfDay : MonoBehaviour
     {
         [SerializeField] private Light sun;
+        [SerializeField] private Shader cycleSkyShader;
+        [SerializeField] private Cubemap daylightCube;
+        [SerializeField, Range(-180f, 180f)] private float daylightSkyYaw;
+        private static readonly int NightMixId = Shader.PropertyToID("_NightMix");
+        private bool hasCycleSky;
         [SerializeField] private EnemyManager enemyManager;
         [SerializeField] private WeatherController weather;
         [Tooltip("К этой волне наступает полная ночь")]
@@ -69,9 +74,18 @@ namespace RacingProject.Effects
             sceneSky = RenderSettings.skybox;
             if (sceneSky != null)
             {
-                sky = new Material(sceneSky);
-                if (sky.HasProperty(TintId)) duskSkyTint = sky.GetColor(TintId);
-                if (sky.HasProperty(ExposureId)) duskSkyExposure = sky.GetFloat(ExposureId);
+                if (sceneSky.HasProperty(TintId)) duskSkyTint = sceneSky.GetColor(TintId);
+                if (sceneSky.HasProperty(ExposureId)) duskSkyExposure = sceneSky.GetFloat(ExposureId);
+                var nightCube = sceneSky.HasProperty("_Tex") ? sceneSky.GetTexture("_Tex") as Cubemap : null;
+                hasCycleSky = cycleSkyShader && cycleSkyShader.isSupported && daylightCube && nightCube;
+                sky = hasCycleSky ? new Material(cycleSkyShader) : new Material(sceneSky);
+                if (hasCycleSky)
+                {
+                    sky.SetTexture("_Tex", nightCube);
+                    sky.SetTexture("_DayTex", daylightCube);
+                    sky.SetFloat("_DayRotation", daylightSkyYaw);
+                    if (sceneSky.HasProperty("_Rotation")) sky.SetFloat("_Rotation", sceneSky.GetFloat("_Rotation"));
+                }
                 RenderSettings.skybox = sky;
             }
             Apply(0f);
@@ -128,6 +142,7 @@ namespace RacingProject.Effects
             FogZones.Tint = first ? Color.Lerp(sunsetFogTint, Color.white, a) : Color.Lerp(Color.white, nightFogTint, b);
             if (sky != null)
             {
+                if (hasCycleSky) sky.SetFloat(NightMixId, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.28f, .78f, t)));
                 if (sky.HasProperty(TintId))
                     sky.SetColor(TintId, first ? Color.Lerp(sunsetSkyTint, duskSkyTint, a) : Color.Lerp(duskSkyTint, nightSkyTint, b));
                 if (sky.HasProperty(ExposureId))

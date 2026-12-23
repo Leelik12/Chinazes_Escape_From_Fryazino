@@ -50,6 +50,10 @@ for (int i = 0; i < 2; i++) {
     var e = arr.GetArrayElementAtIndex(i);
     e.FindPropertyRelative("light").objectReferenceValue = lights[i];
     e.FindPropertyRelative("glow").objectReferenceValue = glows[i];
+    var optic = car.transform.Find(i == 0 ? "TahoeBody/TahoeOpticL" : "TahoeBody/TahoeOpticR");
+    e.FindPropertyRelative("lensRenderer").objectReferenceValue = optic ? optic.GetComponent<Renderer>() : null;
+    e.FindPropertyRelative("lensMaterialIndex").intValue = 0;
+    e.FindPropertyRelative("lensIsOverlay").boolValue = optic != null;
 }
 so.FindProperty("deformation").objectReferenceValue = car.GetComponent<RacingProject.Car.CarDeformation>();
 so.FindProperty("beamMaterial").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/Fx/Fx_Beam.mat");

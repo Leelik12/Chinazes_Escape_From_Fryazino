@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -30,7 +30,7 @@ namespace RacingProject.Management
         private static readonly int[][] Presets =
         {
             new[] { 5, 0, 0, 0, 1, 1, 1, 1, 0, 0 },
-            new[] { 5, 1, 1, 0, 1, 2, 1, 2, 1, 1 },
+            new[] { 5, 1, 1, 1, 1, 2, 1, 2, 1, 1 },
             new[] { 5, 1, 2, 1, 1, 2, 2, 3, 2, 2 },
             new[] { 5, 2, 4, 1, 1, 2, 2, 4, 3, 3 },
         };
@@ -56,7 +56,7 @@ namespace RacingProject.Management
         private static readonly float[] RenderScales = { 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 1f };
         private static readonly int[] MsaaSamples = { 1, 2, 4, 8 };
         private static readonly int[] ShadowResolution = { 512, 512, 1024, 2048, 4096 };
-        private static readonly int[] AdditionalShadowResolution = { 256, 256, 512, 1024, 2048 };
+        private static readonly int[] AdditionalShadowResolution = { 256, 512, 512, 1024, 2048 };
         private static readonly float[] ShadowDistance = { 0f, 25f, 50f, 70f, 100f };
         private static readonly int[] ShadowCascades = { 1, 1, 2, 2, 4 };
         private static readonly int[] TextureMipLimit = { 2, 1, 0 };
@@ -189,7 +189,7 @@ namespace RacingProject.Management
                 case Option.Shadows:
                     ApplyPipeline(); ApplyCameras(); break;
                 case Option.PostProcessing:
-                    ApplyCameras(); break;
+                    ApplyPipeline(); ApplyCameras(); break;
                 case Option.Textures:
                 case Option.Anisotropic:
                 case Option.Detail:
@@ -213,16 +213,21 @@ namespace RacingProject.Management
             asset.renderScale = RenderScales[Get(Option.RenderScale)];
             asset.msaaSampleCount = MsaaSamples[Get(Option.AntiAliasing)];
             asset.shadowDistance = Mathf.Max(ShadowDistance[shadows], 1f);
-            asset.shadowCascadeCount = ShadowCascades[shadows];
-            asset.mainLightShadowmapResolution = ShadowResolution[shadows];
+            // Desktop low: closer cascade removes visible shadow quantization; preserve VR budget.
+            bool desktopLowShadows = shadows == 1 && !ViewModeService.IsVR;
+            asset.shadowCascadeCount = desktopLowShadows ? 2 : ShadowCascades[shadows];
+            asset.mainLightShadowmapResolution = desktopLowShadows ? 1024 : ShadowResolution[shadows];
             asset.additionalLightsShadowmapResolution = AdditionalShadowResolution[shadows];
             bool ssao = Get(Option.Ssao) == 1;
+            bool ssr = !Application.isMobilePlatform && !ViewModeService.IsVR && shadows >= 2 && Get(Option.PostProcessing) == 1;
             foreach (ScriptableRendererData data in asset.rendererDataList)
             {
                 if (data == null) continue;
                 foreach (ScriptableRendererFeature feature in data.rendererFeatures)
                     if (feature is ScreenSpaceAmbientOcclusion)
                         feature.SetActive(ssao);
+                    else if (feature is ScreenSpaceReflectionRendererFeature)
+                        feature.SetActive(ssr);
             }
         }
 

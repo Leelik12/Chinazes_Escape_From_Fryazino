@@ -4,11 +4,8 @@ using RacingProject.Effects;
 
 namespace RacingProject.Car
 {
-    // Фары машины игроков: у каждой — свет с маской (cookie), светящееся стекло и слабый луч в воздухе
-    // (в дождь луч и ореол стекла заметнее). Сильный удар рядом с фарой заставляет её мигнуть, а если
-    // от кузова оторвалось стекло фары — она гаснет до конца раунда. Отрыв деталей приходит из CarDeformation
-    // у каждого игрока, поэтому разбитые фары у обоих одинаковые. Пули разбивают фары через CarDamageState,
-    // ремкомплект их чинит
+    // The projected beam, emitter and damage share the same per-lamp state. The old glow
+    // transform is retained only as a hit anchor; the emissive surface now belongs to the actual optic.
     public class CarHeadlights : MonoBehaviour
     {
         [System.Serializable]
@@ -16,10 +13,18 @@ namespace RacingProject.Car
         {
             public Light light;
             [Tooltip("Ореол стекла фары")]
-            public Transform glow;
+            public Transform glow; // Stable glass/damage anchor; not a visual source.
+            [Tooltip("Dedicated opaque optic surface, not the body or a transparent glare card.")]
+            public Renderer lensRenderer;
+            [Min(0)] public int lensMaterialIndex;
+            [Tooltip("Only for a separate, single-material insert over the original optic. Never mark the body.")]
+            public bool lensIsOverlay;
+            [System.NonSerialized] public bool hideUnlitLens;
+            [System.NonSerialized] public Color lensColor;
+            [System.NonSerialized] public float appliedLensDrive;
+            [System.NonSerialized] public bool lensReady;
             [HideInInspector] public float intensity;
             [System.NonSerialized] public Quaternion mountRotation;
-            [HideInInspector] public Vector3 glowScale;
             [HideInInspector] public Renderer beam;
             [HideInInspector] public bool broken;
             [HideInInspector] public float flicker;
@@ -36,8 +41,6 @@ namespace RacingProject.Car
         [Tooltip("Яркость луча в сухую погоду и в дождь")]
         [SerializeField] private float dryBeam = 0.25f;
         [SerializeField] private float wetBeam = 1f;
-        [Tooltip("На сколько крупнее ореол стекла в дождь")]
-        [SerializeField] private float wetGlowGrow = 0.5f;
         [Tooltip("С какого расстояния от камеры луч начинает проявляться, м (чтобы не слепил водителя и стрелка)")]
         [SerializeField] private float beamNearFade = 5f;
 
@@ -49,9 +52,11 @@ namespace RacingProject.Car
         [Tooltip("Скорость удара, с которой фара мигает, м/с")]
         [SerializeField] private float flickerSpeed = 6f;
 
+        private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
         private static readonly int NearFadeId = Shader.PropertyToID("_NearFade");
         private MaterialPropertyBlock block;
+        private MaterialPropertyBlock lensBlock;
         private Mesh beamMesh;
         private Color beamColor = Color.white;
         private int roadMask;
@@ -70,6 +75,7 @@ namespace RacingProject.Car
         private void Awake()
         {
             block = new MaterialPropertyBlock();
+            lensBlock = new MaterialPropertyBlock();
             int road = LayerMask.NameToLayer("Road");
             roadMask = road < 0 ? 0 : 1 << road;
             if (beamMaterial != null && beamMaterial.HasProperty(ColorId)) beamColor = beamMaterial.GetColor(ColorId);
@@ -78,9 +84,49 @@ namespace RacingProject.Car
                 if (h.light == null) continue;
                 h.intensity = h.light.intensity;
                 h.mountRotation = h.light.transform.localRotation;
-                if (h.glow != null) h.glowScale = h.glow.localScale;
+                BindLens(h);
                 if (beamMaterial != null) h.beam = CreateBeam(h.light.transform);
             }
+        }
+
+        private void BindLens(Headlight h)
+        {
+            // Keep the transform (including its original local position) for replicated damage.
+            // No billboard fallback: invalid setup leaves a working road light, not a floating card.
+            if (h.glow != null && h.glow.TryGetComponent<Renderer>(out var oldCard))
+                oldCard.enabled = false;
+            if (h.lensRenderer == null) return;
+            var materials = h.lensRenderer.sharedMaterials;
+            int slot = h.lensMaterialIndex;
+            if ((uint)slot >= (uint)materials.Length || materials[slot] == null ||
+                !materials[slot].HasProperty(EmissionColorId) || !materials[slot].IsKeywordEnabled("_EMISSION"))
+            {
+                Debug.LogWarning("Headlight optic needs an emissive material at its assigned slot.", h.lensRenderer);
+                return;
+            }
+            // Read the authored HDR colour once; never edit/instantiate the material.
+            h.lensColor = materials[slot].GetColor(EmissionColorId);
+            h.hideUnlitLens = h.lensIsOverlay && slot == 0 && materials.Length == 1;
+            h.lensReady = true;
+            h.appliedLensDrive = -1f;
+            SetLens(h, 0f); // A late joiner must not flash before its initial damage mask arrives.
+        }
+
+        private void SetLens(Headlight h, float drive)
+        {
+            if (!h.lensReady || h.lensRenderer == null) return;
+            if (drive <= .001f) drive = 0f;
+            if (Mathf.Approximately(drive, h.appliedLensDrive)) return;
+            // Keep unrelated *per-slot* overrides. Beam MPBs are deliberately a different object.
+            h.lensRenderer.GetPropertyBlock(lensBlock, h.lensMaterialIndex);
+            Color c = h.lensColor * drive;
+            c.a = h.lensColor.a;
+            lensBlock.SetColor(EmissionColorId, c);
+            h.lensRenderer.SetPropertyBlock(lensBlock, h.lensMaterialIndex);
+            // The dark underlying projector stays visible; never disable a shared body renderer.
+            if (h.hideUnlitLens && h.lensRenderer.enabled != (drive > 0f))
+                h.lensRenderer.enabled = drive > 0f;
+            h.appliedLensDrive = drive;
         }
 
         private Renderer CreateBeam(Transform parent)
@@ -119,6 +165,7 @@ namespace RacingProject.Car
                     if (h.light != null) h.light.transform.localRotation = h.mountRotation;
             }
             nextAimSample = targetPitch = roadPitch = 0f;
+            foreach (Headlight h in headlights) SetLens(h, 0f);
             if (deformation == null) return;
             deformation.PartsDetached -= OnPartsDetached;
         }
@@ -153,6 +200,7 @@ namespace RacingProject.Car
             headlights[index].broken = true;
             // A lamp that was already broken in an initial network snapshot is simply dark.
             headlights[index].flicker = transient ? ExtinctionTime : 0f;
+            if (!transient) SetLens(headlights[index], 0f);
         }
 
         public void RepairAll()
@@ -229,7 +277,9 @@ namespace RacingProject.Car
         {
             UpdateRoadAim();
             float wet = WheelEffects.Wetness;
-            float beam = Mathf.Lerp(dryBeam, wetBeam, wet);
+            // The same lamps remain visible in daylight, but do not wash out the road and facades.
+            float output = Mathf.Max(Mathf.Lerp(.08f, 1f, Mathf.SmoothStep(0f, 1f, TimeOfDay.Night)), Mathf.Lerp(.08f, .5f, wet));
+            float beam = Mathf.Lerp(dryBeam, wetBeam, wet) * output;
             foreach (Headlight h in headlights)
             {
                 if (h.light == null) continue;
@@ -240,13 +290,9 @@ namespace RacingProject.Car
                     on = Extinction(ExtinctionTime - h.flicker);
                     h.flicker = Mathf.Max(0f,h.flicker - Time.deltaTime);
                 }
-                h.light.intensity = h.intensity * on;
+                h.light.intensity = h.intensity * on * output;
                 h.light.enabled = on > 0.01f;
-                if (h.glow != null)
-                {
-                    h.glow.gameObject.SetActive(on > 0.01f);
-                    h.glow.localScale = h.glowScale * (1f + wetGlowGrow * wet) * (h.broken ? Mathf.Lerp(.38f,.76f,on) : 1f);
-                }
+                SetLens(h, on * output);
                 if (h.beam != null)
                 {
                     h.beam.enabled = on > 0.01f;
