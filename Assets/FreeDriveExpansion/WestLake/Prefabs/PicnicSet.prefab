@@ -42,9 +42,9 @@ LODGroup:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1000}
-  serializedVersion: 2
+  serializedVersion: 3
   m_LocalReferencePoint: {x: 0, y: 0.3920964, z: 0}
-  m_Size: 1.920000
+  m_Size: 1.92
   m_FadeMode: 0
   m_AnimateCrossFading: 0
   m_LastLODIsBillboard: 0
@@ -62,6 +62,7 @@ LODGroup:
     renderers:
     - renderer: {fileID: 1303}
   m_Enabled: 1
+  m_GlobalIlluminationLOD: 0
 --- !u!1 &1100
 GameObject:
   m_ObjectHideFlags: 0
@@ -102,7 +103,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1100}
-  m_Mesh: {fileID: 4300000, guid: 8060ef0f82271d407937fbe3d2aef5f5, type: 2}
+  m_Mesh: {fileID: 4300000, guid: 60b1d00ddec0fc14abaaa97faa288e3e, type: 2}
 --- !u!23 &1103
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -123,10 +124,14 @@ MeshRenderer:
   m_RayTracingAccelStructBuildFlagsOverride: 0
   m_RayTracingAccelStructBuildFlags: 1
   m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: ae781403220f4aec030e6e73663e9650, type: 2}
+  - {fileID: 2100000, guid: 3277b0e5772161c40bee73736a00ac3f, type: 2}
+  - {fileID: 2100000, guid: 5107e39fd09eaab439ce57fc8869f3d4, type: 2}
+  - {fileID: 2100000, guid: 92f2e317cbd57a649adc0d969bf7e93a, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -144,9 +149,11 @@ MeshRenderer:
   m_AutoUVMaxDistance: 0.5
   m_AutoUVMaxAngle: 89
   m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 0
+  m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
 --- !u!1 &1200
 GameObject:
@@ -188,7 +195,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1200}
-  m_Mesh: {fileID: 4300000, guid: 4773f307a04c23028008c103da7fac51, type: 2}
+  m_Mesh: {fileID: 4300000, guid: 0a8e9a52fd4e6ac47abed9ea0cbb2bc3, type: 2}
 --- !u!23 &1203
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -209,10 +216,14 @@ MeshRenderer:
   m_RayTracingAccelStructBuildFlagsOverride: 0
   m_RayTracingAccelStructBuildFlags: 1
   m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: ae781403220f4aec030e6e73663e9650, type: 2}
+  - {fileID: 2100000, guid: 3277b0e5772161c40bee73736a00ac3f, type: 2}
+  - {fileID: 2100000, guid: 5107e39fd09eaab439ce57fc8869f3d4, type: 2}
+  - {fileID: 2100000, guid: 92f2e317cbd57a649adc0d969bf7e93a, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -230,9 +241,11 @@ MeshRenderer:
   m_AutoUVMaxDistance: 0.5
   m_AutoUVMaxAngle: 89
   m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 0
+  m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
 --- !u!1 &1300
 GameObject:
@@ -274,7 +287,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1300}
-  m_Mesh: {fileID: 4300000, guid: 499b639cd05338453efd72b274871daa, type: 2}
+  m_Mesh: {fileID: 4300000, guid: e8e15f69f647ae54db0b003477fa4925, type: 2}
 --- !u!23 &1303
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -295,10 +308,14 @@ MeshRenderer:
   m_RayTracingAccelStructBuildFlagsOverride: 0
   m_RayTracingAccelStructBuildFlags: 1
   m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: ae781403220f4aec030e6e73663e9650, type: 2}
+  - {fileID: 2100000, guid: 3277b0e5772161c40bee73736a00ac3f, type: 2}
+  - {fileID: 2100000, guid: 5107e39fd09eaab439ce57fc8869f3d4, type: 2}
+  - {fileID: 2100000, guid: 92f2e317cbd57a649adc0d969bf7e93a, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -316,7 +333,9 @@ MeshRenderer:
   m_AutoUVMaxDistance: 0.5
   m_AutoUVMaxAngle: 89
   m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 0
+  m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
