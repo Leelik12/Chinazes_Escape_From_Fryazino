@@ -64,10 +64,10 @@ Rigidbody:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7390708897007394176}
-  serializedVersion: 4
+  serializedVersion: 5
   m_Mass: 60
-  m_Drag: 0
-  m_AngularDrag: 0.05
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
   m_CenterOfMass: {x: 0, y: 0, z: 0}
   m_InertiaTensor: {x: 1, y: 1, z: 1}
   m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
@@ -116,7 +116,7 @@ MonoBehaviour:
   m_GenerateLinks: 0
   m_IgnoreFromBuild: 1
   m_ApplyToChildren: 1
-  m_AffectedAgents: ffffffff
+  m_AffectedAgents: ffffffffi
 --- !u!1001 &6594246796889670439
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -172,19 +172,19 @@ PrefabInstance:
     - target: {fileID: -7511558181221131132, guid: 328f7b3643571dd4a8dc55372ebfcbaf, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: f3b7ccce5d2318c4bb005aa61ffa82a5, type: 2}
+      objectReference: {fileID: 2100000, guid: 90e6d9844234d2b4b8527d71b3b788a4, type: 2}
     - target: {fileID: -7511558181221131132, guid: 328f7b3643571dd4a8dc55372ebfcbaf, type: 3}
       propertyPath: 'm_Materials.Array.data[1]'
       value: 
-      objectReference: {fileID: 2100000, guid: ccadf9720da7b654499da488c7343f4d, type: 2}
+      objectReference: {fileID: 2100000, guid: 3786fbffc3bb919469334b55a653157d, type: 2}
     - target: {fileID: -7511558181221131132, guid: 328f7b3643571dd4a8dc55372ebfcbaf, type: 3}
       propertyPath: 'm_Materials.Array.data[2]'
       value: 
-      objectReference: {fileID: 2100000, guid: ae5e8c5246b792540b4c5af80e3f3882, type: 2}
+      objectReference: {fileID: 2100000, guid: 1915152fcd4bdc647b6ae629206f890b, type: 2}
     - target: {fileID: -5754084199372789682, guid: 328f7b3643571dd4a8dc55372ebfcbaf, type: 3}
       propertyPath: m_Mesh
       value: 
-      objectReference: {fileID: 1017476628540125240, guid: ed8d9a8b248548409c449fdced89accb, type: 3}
+      objectReference: {fileID: 4300000, guid: 56ab1b8062dccd94bb7180d8cd4d9347, type: 2}
     - target: {fileID: 919132149155446097, guid: 328f7b3643571dd4a8dc55372ebfcbaf, type: 3}
       propertyPath: m_Name
       value: YardBench
